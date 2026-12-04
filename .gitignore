@@ -1,0 +1,13 @@
+Manifest.toml
+Manifest-v*.toml
+docs/Manifest.toml
+docs/Manifest-v*.toml
+docs/build/
+vignettes/Manifest.toml
+vignettes/Manifest-v*.toml
+vignettes/.quarto/
+vignettes/_freeze/
+*.jl.*.cov
+*.jl.cov
+*.jl.mem
+.DS_Store

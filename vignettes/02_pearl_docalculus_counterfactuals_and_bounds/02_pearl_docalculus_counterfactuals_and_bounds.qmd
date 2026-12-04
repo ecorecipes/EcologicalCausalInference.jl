@@ -1,0 +1,258 @@
+---
+title: "Pearl's Causality: DAGs, SWIGs, do-Calculus, Exact Bounds, Counterfactuals, and Mediation"
+author: "Simon Frost"
+engine: julia
+---
+
+```{julia}
+#| echo: false
+#| output: false
+include(joinpath(@__DIR__, "..", "_common.jl"))
+using EcologicalCausalInference
+using HiGHS
+using Random
+using Statistics
+```
+
+This vignette demonstrates Judea Pearl's structural causal hierarchy [@Pearl2009] as
+implemented in `EcologicalCausalInference.jl`:
+
+1. **Association & Intervention (Ladder Rungs 1–2):** `CausalDAG`, `ADMG`,
+   Richardson–Robins Single-World Intervention Graphs (`SWIG`), exact Bayes-Ball
+   d-/m-separation (`d_separated`), Perković et al. [@Perkovic2018] minimal and
+   canonical adjustment sets (`dagitty` exact parity), M-bias detection, front-door
+   estimation, Pearl's three rules of do-calculus, the sound-and-complete
+   Shpitser–Pearl [@ShpitserPearl2006] `ID` algorithm (`identify_causal_effect`),
+   and Bareinboim–Pearl [@BareinboimPearl2013] causal transportability across
+   ecosystems (`SelectionDiagram`).
+2. **Partial Identification:** exact `Rational`-preserving Balke–Pearl [@BalkePearl1997]
+   and Manski bounds (cross-checked against `JuMP` + `HiGHS`) and Pearl's testable IV
+   inequalities.
+3. **Counterfactuals & Mediation (Ladder Rung 3):** exact three-step
+   Abduction–Action–Prediction on discrete (`StructuralCausalModel`) and
+   `LinearGaussianSCM` models, Tian–Pearl [@TianPearl2000] sharp `Rational` bounds on
+   Probabilities of Causation (`PNS`, `PN`, `PS`), and causal mediation analysis
+   [@ImaiKeeleYamamoto2010; @HernanRobins2026].
+
+## 1. Causal DAGs, ADMGs, SWIGs, M-Bias, and Adjustment Sets
+
+Consider an ecological causal graph relating habitat protection ($X$) to species
+recovery ($Y$) with an observed pre-treatment confounder path ($Z_1 \to X$,
+$Z_1 \to Z_2 \to Y$), a pure precision predictor ($P \to Y$), a mediator ($M$) with a
+descendant ($C$), and a classic Pearl M-bias graph where conditioning on pre-treatment
+collider $M$ opens a spurious path between $X$ and $Y$.
+
+```{julia}
+g_eco = CausalDAG([
+    :Z1 => :X, :Z1 => :Z2, :Z2 => :Y, :P => :Y,
+    :X => :M, :M => :Y, :M => :C,
+])
+mins_eco = minimal_backdoor_sets(g_eco, :X, :Y)
+can_eco  = canonical_adjustment_set(g_eco, :X, :Y)
+
+# Single-World Intervention Graph (Richardson & Robins 2013 / What If Ch. 7.5)
+sw = swig(g_eco, [:X]; fixed_names = Dict(:X => :x_do))
+exch_marginal = d_separated(sw, :Y, :X)
+exch_given_Z1 = d_separated(sw, :Y, :X, [:Z1])
+
+# Pearl's M-bias graph
+g_mbias = CausalDAG([:U1 => :X, :U1 => :M, :U2 => :M, :U2 => :Y, :X => :Y])
+mb_rep = check_m_bias(g_mbias, :X, :Y)
+```
+
+```{julia}
+#| echo: false
+md_table(
+    ["Graphical Query", "Result"],
+    [
+        ["Minimal adjustment sets (`g_eco`)", string(mins_eco)],
+        ["Canonical adjustment set (`g_eco`)", string(can_eco)],
+        ["SWIG exchangeability `Y^x ⟂ X` (marginal)", exch_marginal],
+        ["SWIG exchangeability `Y^x ⟂ X | Z1`", exch_given_Z1],
+        ["M-bias detected in `g_mbias`?", mb_rep.has_m_bias],
+        ["M-bias collider node(s)", string(mb_rep.m_bias_nodes)],
+        ["Empty set valid in `g_mbias`?", mb_rep.empty_set_valid],
+    ],
+)
+```
+
+## 2. do-Calculus, Shpitser–Pearl Complete `ID`, and Ecosystem Transportability
+
+When unmeasured confounding blocks all back-door sets, the complete Shpitser–Pearl
+[@ShpitserPearl2006] `ID` algorithm (`identify_causal_effect`) either derives an
+evaluable identifying functional over $P(V)$ (such as Pearl's front-door or Napkin
+formula) or returns an explicit `HedgeWitness` certifying non-identifiability (as in
+the bow-arc graph $X \to Y,\; X \leftrightarrow Y$).
+
+```{julia}
+# (a) Bow-arc: non-identifiable with explicit HedgeWitness
+bow = ADMG([:X, :Y], [:X => :Y], [(:X, :Y)])
+id_bow = identify_causal_effect(bow, :X, :Y)
+
+# (b) Front-door graph (Pearl Ch. 3.3.3 smoking-tar-cancer structure)
+fd = ADMG([:X, :M, :Y], [:X => :M, :M => :Y], [(:X, :Y)])
+id_fd = identify_causal_effect(fd, :X, :Y)
+
+# Verify do-calculus Rules 2 and 3 on the front-door graph
+rule2_mx = check_do_rule2(fd, :M, :X, Symbol[])
+rule3_yx = check_do_rule3(fd, :Y, :X, :M)
+
+# Evaluate exact Pearl Ch. 3.3.3 front-door distribution automatically from ID functional
+px = Dict(0 => 0.5, 1 => 0.5)
+pm_x = Dict((0, 0) => 0.95, (0, 1) => 0.05, (1, 0) => 0.05, (1, 1) => 0.95)
+py_xm = Dict((0, 0) => 0.10, (0, 1) => 0.90, (1, 0) => 0.05, (1, 1) => 0.85)
+joint_fd = Dict{Tuple{Int, Int, Int}, Float64}(
+    (x, m, y) => px[x] * pm_x[(x, m)] * (y == 1 ? py_xm[(x, m)] : 1.0 - py_xm[(x, m)])
+        for x in (0, 1), m in (0, 1), y in (0, 1)
+)
+p_do1 = evaluate_identified_effect(id_fd, [:X, :M, :Y], joint_fd, Dict(:X => 1))[(1,)]
+p_do0 = evaluate_identified_effect(id_fd, [:X, :M, :Y], joint_fd, Dict(:X => 0))[(1,)]
+
+# (c) Napkin graph (W -> Z -> X -> Y with W <-> X and W <-> Y)
+napkin = ADMG([:W, :Z, :X, :Y], [:W => :Z, :Z => :X, :X => :Y], [(:W, :X), (:W, :Y)])
+id_nap = identify_causal_effect(napkin, :X, :Y)
+
+# (d) Ecosystem causal transportability (Bareinboim & Pearl 2013)
+sd_reweight = SelectionDiagram(
+    CausalDAG([:S_climate => :Temperature, :Temperature => :Restore, :Temperature => :Biomass, :Restore => :Biomass]),
+    [:S_climate],
+)
+tr_rew = check_transportability(sd_reweight, :Restore, :Biomass)
+```
+
+```{julia}
+#| echo: false
+md_table(
+    ["Graph / Diagram", "Identifiable / Transportable", "Formula or Witness"],
+    [
+        ["Bow-arc (`X -> Y, X <-> Y`)", id_bow.identifiable, string(id_bow.hedge)],
+        ["Front-door (`X -> M -> Y, X <-> Y`)", id_fd.identifiable, "P(Y=1|do(1)) = $(fmt(p_do1)), P(Y=1|do(0)) = $(fmt(p_do0)), ATE = $(fmt(p_do1 - p_do0))"],
+        ["Napkin (`W -> Z -> X -> Y`, `W <-> X,Y`)", id_nap.identifiable, id_nap.formula],
+        ["Climate selection diagram (`S -> Temp`)", tr_rew.transportable, "mode = `:" * String(tr_rew.mode) * "`, reweight = $(tr_rew.reweight_set)"],
+    ],
+)
+```
+
+## 3. Exact `Rational` Balke–Pearl Bounds, Pearl IV Inequalities, and Manski Bounds
+
+When compliance with a randomised encouragement instrument $Z$ is imperfect,
+`balke_pearl_bounds` computes exact Balke & Pearl [-@BalkePearl1997] sharp bounds
+preserving exact `Rational` arithmetic, and optionally cross-verifies against the
+16-variable canonical response-type linear programme via `JuMP` and `HiGHS.Optimizer`.
+Below we reproduce Pearl's [-@Pearl2009] Cholestyramine (Ch. 8.2.6) and PeptAid
+(Ch. 8.3) benchmarks verbatim.
+
+```{julia}
+chol = (
+    p00_0 = 919 // 1000, p01_0 = 0 // 1000, p10_0 = 81 // 1000, p11_0 = 0 // 1000,
+    p00_1 = 315 // 1000, p01_1 = 139 // 1000, p10_1 = 73 // 1000, p11_1 = 473 // 1000,
+)
+pept = (
+    p00_0 = 32 // 100, p01_0 = 32 // 100, p10_0 = 4 // 100, p11_0 = 32 // 100,
+    p00_1 = 2 // 100, p01_1 = 17 // 100, p10_1 = 67 // 100, p11_1 = 14 // 100,
+)
+bp_chol    = balke_pearl_bounds(chol)
+bp_chol_lp = balke_pearl_bounds(chol; optimizer = HiGHS.Optimizer)
+bp_pept    = balke_pearl_bounds(pept)
+mb_none    = manski_bounds(1 // 2, 4 // 5, 2 // 5; y_min = 0 // 1, y_max = 1 // 1, mtr = :none)
+mb_mtr     = manski_bounds(1 // 2, 4 // 5, 2 // 5; y_min = 0 // 1, y_max = 1 // 1, mtr = :positive)
+```
+
+```{julia}
+#| echo: false
+md_table(
+    ["Benchmark", "Natural Bounds", "Sharp Balke–Pearl / Manski Bounds", "JuMP HiGHS LP Check"],
+    [
+        ["Cholestyramine (Pearl Ch. 8.2.6)", "[$(fmt(bp_chol.natural_lower)), $(fmt(bp_chol.natural_upper))]", "[$(fmt(bp_chol.ate_lower)), $(fmt(bp_chol.ate_upper))]", "[$(fmt(bp_chol_lp.ate_lower)), $(fmt(bp_chol_lp.ate_upper))]"],
+        ["PeptAid (Pearl Ch. 8.3)", "[$(fmt(bp_pept.natural_lower)), $(fmt(bp_pept.natural_upper))]", "[$(fmt(bp_pept.ate_lower)), $(fmt(bp_pept.ate_upper))]", "Strict tightening"],
+        ["Manski No-Assumption", "—", "[$(fmt(mb_none.ate_lower)), $(fmt(mb_none.ate_upper))]", "Width = 1"],
+        ["Manski Monotone Response (MTR)", "—", "[$(fmt(mb_mtr.ate_lower)), $(fmt(mb_mtr.ate_upper))]", "Lower bound = 0"],
+    ],
+)
+```
+
+Notice how in the PeptAid example, the sharp Balke–Pearl bounds $[-0.23, -0.15]$
+strictly tighten the natural bounds $[-0.99, 0.34]$ and prove that the population
+average treatment effect is strictly negative despite positive raw correlation!
+
+## 4. Counterfactuals, Probabilities of Causation (`PN`, `PS`, `PNS`), and Mediation
+
+We demonstrate exact linear-Gaussian Abduction–Action–Prediction counterfactuals,
+exact `Rational` Tian–Pearl [-@TianPearl2000] bounds fusing observational and
+experimental distributions for ecological attribution (`PNS`, `PN`, `PS`), and
+Imai–Keele–Yamamoto [-@ImaiKeeleYamamoto2010] mediation sensitivity analysis.
+
+```{julia}
+# Linear-Gaussian SCM counterfactual: NutrientLoad (X) -> AlgalBloom (M) -> Hypoxia (Y)
+B_scm = [0.0 0.0 0.0; 0.6 0.0 0.0; 1.5 2.5 0.0]
+lscm = LinearGaussianSCM([:Nutrient, :Algae, :Hypoxia], B_scm, zeros(3), [1.0 0.0 0.0; 0.0 0.5 0.0; 0.0 0.0 0.5])
+cf_est = evaluate_counterfactual(
+    lscm, Dict(:Nutrient => 2.0, :Algae => 1.8, :Hypoxia => 8.5), Dict(:Nutrient => 0.0), :Hypoxia
+)
+
+# Tian-Pearl (2000) exact Rational bounds fusing observational + experimental studies
+cp_gen = probabilities_of_causation(
+    2 // 5, 1 // 10, 1 // 10, 2 // 5;
+    p_y1_do_x1 = 7 // 10, p_y1_do_x0 = 2 // 10, monotonic = false,
+)
+cp_mon = probabilities_of_causation(
+    2 // 5, 1 // 10, 1 // 10, 2 // 5;
+    p_y1_do_x1 = 7 // 10, p_y1_do_x0 = 2 // 10, monotonic = true,
+)
+
+# Causal mediation analysis + Imai-Keele-Yamamoto sensitivity curve
+rng_m = Xoshiro(202604)
+n_m = 1500
+L_m = randn(rng_m, n_m, 1)
+A_m = Float64.(rand(rng_m, n_m) .< 0.5)
+M_m = 0.4 .+ 1.1 .* A_m .+ 0.6 .* L_m[:, 1] .+ 0.8 .* randn(rng_m, n_m)
+Y_m = 1.0 .+ 1.2 .* A_m .+ 1.8 .* M_m .+ 0.5 .* L_m[:, 1] .+ 0.9 .* randn(rng_m, n_m)
+med = fit_causal_mediation(
+    A_m, M_m, Y_m, L_m;
+    interaction = false, rho_grid = collect(-0.85:0.05:0.85), n_boot = 100, rng = Xoshiro(44),
+)
+```
+
+```{julia}
+#| echo: false
+p_bounds = Plots.plot(
+    [Float64(bp_chol.natural_lower), Float64(bp_chol.natural_upper)], [4, 4];
+    label = "Natural bounds", linewidth = 6, color = :lightgray,
+    yticks = (1:4, ["PeptAid (Sharp)", "PeptAid (Natural)", "Chol. (Sharp)", "Chol. (Natural)"]),
+    xlabel = "Average Causal Effect (ACE)",
+    title = "Balke–Pearl Sharp vs Natural Bounds",
+    xlims = (-1.05, 0.95), ylims = (0.5, 4.6), legend = :topleft,
+)
+Plots.plot!(p_bounds, [Float64(bp_chol.ate_lower), Float64(bp_chol.ate_upper)], [3, 3]; label = "Balke–Pearl sharp", linewidth = 6, color = :steelblue)
+Plots.plot!(p_bounds, [Float64(bp_pept.natural_lower), Float64(bp_pept.natural_upper)], [2, 2]; label = "", linewidth = 6, color = :lightgray)
+Plots.plot!(p_bounds, [Float64(bp_pept.ate_lower), Float64(bp_pept.ate_upper)], [1, 1]; label = "", linewidth = 6, color = :firebrick)
+Plots.vline!(p_bounds, [0.0]; linestyle = :dash, color = :black, label = "Null (ACE = 0)")
+
+p_med = Plots.plot(
+    med.sensitivity.rho_grid, med.sensitivity.nie_at_rho;
+    xlabel = "Mediator–Outcome Confounding Correlation (ρ)",
+    ylabel = "Natural Indirect Effect ACME(ρ)",
+    title = "Mediation Confounding Sensitivity (ρ* = $(fmt(med.sensitivity.rho_zero; digits = 3)))",
+    label = "ACME(ρ)", color = :navy, linewidth = 2.5,
+)
+Plots.hline!(p_med, [0.0]; linestyle = :dash, color = :firebrick, label = "Null ACME = 0")
+Plots.vline!(p_med, [med.sensitivity.rho_zero]; linestyle = :dot, color = :darkgreen, label = "Zero-crossing ρ*")
+
+png_figure(Plots.plot(p_bounds, p_med; layout = (1, 2), size = (920, 380)))
+```
+
+In our linear-Gaussian estuary SCM, observing $(\text{Nutrient}=2.0, \text{Algae}=1.8, \text{Hypoxia}=8.5)$
+abducts the exact unobserved site anomalies and predicts that eliminating nutrient
+loading ($\mathrm{do}(\text{Nutrient} = 0)$) would have reduced hypoxia to
+`{julia} fmt(cf_est.expectation)` (exact posterior variance `{julia} fmt(cf_est.variance)`).
+For causal attribution, Tian–Pearl bounds yield probability of necessity
+$\text{PN} \in [0.75, 1.00]$ (exact rational `[`{julia} string(cp_gen.pn[1])`, `{julia} string(cp_gen.pn[2])`]`)
+without monotonicity, collapsing to exact point identification
+$\text{PN} = 0.75$ (`{julia} string(cp_mon.pn[1])`) under monotonicity.
+
+Continue to [Vignette 3](../03_quasi_experiments_confounding_and_trial_voi/03_quasi_experiments_confounding_and_trial_voi.md)
+for conservation econometrics (BACI/MBACI, Callaway–Sant'Anna staggered DiD, synthetic
+control), confounding sensitivity analysis, and Value-of-Information comparison of
+ecological study designs.
+
+## References

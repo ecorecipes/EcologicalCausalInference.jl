@@ -1,0 +1,83 @@
+name = "EcologicalCausalInference"
+uuid = "898c9469-430a-4092-92f5-57bd1636a498"
+version = "0.1.0"
+authors = ["Simon Frost <sdwfrost@gmail.com>"]
+
+[deps]
+Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Optim = "429524aa-4258-5aef-a3af-852621145aeb"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+
+[weakdeps]
+AdaptiveManagement = "c304ce9d-983b-4867-9f5f-514f7a675d01"
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+EcologicalMonitoring = "1696a08e-021a-45e1-98bc-6d19b02d7a40"
+ModelProvenance = "652e14c7-b9be-435a-ab9a-9dbf84f10d7a"
+ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
+
+[sources]
+AdaptiveManagement = {rev = "main", url = "https://github.com/ecorecipes/AdaptiveManagement.jl"}
+DecisionAnalysis = {rev = "main", url = "https://github.com/ecorecipes/DecisionAnalysis.jl"}
+EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+EcologicalMonitoring = {rev = "main", url = "https://github.com/ecorecipes/EcologicalMonitoring.jl"}
+ModelProvenance = {rev = "main", url = "https://github.com/ecorecipes/ModelProvenance.jl"}
+ResilienceCore = {rev = "main", url = "https://github.com/ecorecipes/ResilienceCore.jl"}
+
+[extensions]
+EcologicalCausalInferenceAdaptiveManagementExt = "AdaptiveManagement"
+EcologicalCausalInferenceDecisionAnalysisExt = "DecisionAnalysis"
+EcologicalCausalInferenceEcologicalMonitoringExt = "EcologicalMonitoring"
+EcologicalCausalInferenceModelProvenanceExt = "ModelProvenance"
+EcologicalCausalInferenceResilienceCoreExt = "ResilienceCore"
+
+[compat]
+AdaptiveManagement = "0.1"
+Aqua = "0.8"
+DecisionAnalysis = "0.1"
+Distributions = "0.25"
+EcologicalInterfaces = "0.1"
+EcologicalMonitoring = "0.1"
+HiGHS = "1"
+JET = "0.11, 0.12, 0.13"
+JSON = "0.21, 1"
+JuMP = "1.32"
+LinearAlgebra = "1"
+ModelProvenance = "0.1"
+Optim = "1, 2"
+Random = "1"
+ResilienceCore = "0.1"
+Statistics = "1"
+Tables = "1"
+Test = "1"
+julia = "1.13"
+
+[extras]
+AdaptiveManagement = "c304ce9d-983b-4867-9f5f-514f7a675d01"
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+EcologicalMonitoring = "1696a08e-021a-45e1-98bc-6d19b02d7a40"
+HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+ModelProvenance = "652e14c7-b9be-435a-ab9a-9dbf84f10d7a"
+ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = [
+    "AdaptiveManagement",
+    "Aqua",
+    "DecisionAnalysis",
+    "EcologicalMonitoring",
+    "HiGHS",
+    "JET",
+    "JSON",
+    "ModelProvenance",
+    "ResilienceCore",
+    "Test",
+]

@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: >-
+  If you use EcologicalCausalInference.jl in research or software, please cite
+  it using the metadata below.
+title: "EcologicalCausalInference.jl: causal graphs, do-calculus, g-methods, counterfactuals, and conservation econometrics in Julia"
+type: software
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/ecorecipes/EcologicalCausalInference.jl"
+url: "https://ecorecipes.github.io/EcologicalCausalInference.jl/"
+authors:
+  - family-names: Frost
+    given-names: Simon
+    email: sdwfrost@gmail.com
+abstract: >-
+  A pure-MIT, Catlab-free Julia 1.13 package for causal inference in ecology
+  and conservation, unifying Pearl's graphical causal models, SWIGs, do-calculus,
+  Shpitser-Pearl complete identification, structural counterfactuals, and
+  Balke-Pearl/Tian-Pearl exact bounds with Hernan and Robins's g-methods (IPW,
+  standardization, g-estimation, AIPW, TMLE, causal survival, target trial
+  emulation, longitudinal ICE g-formula), conservation econometrics (BACI/MBACI,
+  Callaway-Sant'Anna staggered DiD, synthetic control), and confounding
+  sensitivity analysis (Rosenbaum bounds, Cinelli-Hazlett OVB, E-values).
+keywords:
+  - causal inference
+  - ecological statistics
+  - conservation econometrics
+  - do-calculus
+  - g-methods
+  - doubly robust estimation
+  - target trial emulation
+  - synthetic control
+  - Julia

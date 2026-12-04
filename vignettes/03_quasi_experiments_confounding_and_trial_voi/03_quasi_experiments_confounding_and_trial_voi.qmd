@@ -1,0 +1,258 @@
+---
+title: "Conservation Econometrics, Confounding Sensitivity, and Value of Information for Causal Study Designs"
+author: "Simon Frost"
+engine: julia
+---
+
+```{julia}
+#| echo: false
+#| output: false
+include(joinpath(@__DIR__, "..", "_common.jl"))
+using EcologicalCausalInference
+using DecisionAnalysis
+using AdaptiveManagement
+using ResilienceCore
+using ModelProvenance
+using Random
+using Statistics
+using Tables
+```
+
+Field ecology rarely permits full randomisation of landscape-scale conservation
+interventions. This vignette demonstrates the conservation econometrics and
+confounding sensitivity toolkit in `EcologicalCausalInference.jl`, together with its
+weak-dependency bridges to `DecisionAnalysis.jl`, `AdaptiveManagement.jl`,
+`ResilienceCore.jl`, and `ModelProvenance.jl`:
+
+- Multiple-BACI (`fit_mbaci`) with CR1/CR2 cluster-robust SEs and Rademacher wild
+  cluster bootstrap [@Underwood1994];
+- Event Study pre-trend Wald $F$-tests (`fit_event_study`) and Callaway–Sant'Anna
+  [-@CallawaySantAnna2021] staggered Difference-in-Differences (`fit_staggered_did`);
+- Abadie et al. [-@Abadie2010] Synthetic Control (`fit_synthetic_control`) and
+  in-space / in-time permutation `placebo_test`;
+- Rosenbaum [-@Rosenbaum2002] signed-rank bounds, Cinelli–Hazlett
+  [-@CinelliHazlett2020] OVB robustness values (`ovb_sensitivity`), and
+  VanderWeele–Ding [-@VanderWeeleDing2017] E-values (`e_value`);
+- Comparing the **Expected Value of Sample Information (`EVSI`)**, **Expected Net
+  Benefit of Sampling (`ENBS`)**, and **Blackwell deficiency** of ecological study
+  designs (`:rct`, `:mbaci`, `:did`, `:synthetic_control`, `:baci`, `:ci`, `:after_only`).
+
+## 1. Staggered Protected-Area Adoption: Callaway–Sant'Anna DiD
+
+Suppose 60 marine reef sectors are monitored over 6 years. Twenty sectors become
+no-take Marine Protected Areas (MPAs) in year 3 (with growing biomass effect
+$2.0 + 0.5(t - 3)$), twenty join in year 5 (stronger effect $4.0 + 0.5(t - 5)$), and
+twenty remain fished controls ($g = 0$). `fit_staggered_did` recovers exact
+cohort-time $\operatorname{ATT}(g, t)$, dynamic event-time effects, and overall
+group-weighted ATT without two-way fixed-effects heterogeneity bias
+[@CallawaySantAnna2021].
+
+```{julia}
+rng = Xoshiro(202605)
+N_u = 60
+T_p = 6
+u_id = Int[]; t_yr = Int[]; g_coh = Int[]; y_bio = Float64[]
+for i in 1:N_u
+    g = i <= 20 ? 3 : (i <= 40 ? 5 : 0)
+    site_fe = 2.0 * randn(rng)
+    for t in 1:T_p
+        eff = (g > 0 && t >= g) ? ((g == 3 ? 2.0 : 4.0) + 0.5 * (t - g)) : 0.0
+        push!(u_id, i); push!(t_yr, t); push!(g_coh, g)
+        push!(y_bio, 10.0 + site_fe + 0.5 * t + eff + 0.45 * randn(rng))
+    end
+end
+
+cs = fit_staggered_did(y_bio, u_id, t_yr, g_coh; control_group = :never_treated, est_method = :dr)
+
+# Also run MBACI with CR2 and Rademacher wild cluster bootstrap on Cohort 3 vs Controls
+mask_c3 = [g == 3 || g == 0 for g in g_coh]
+mb = fit_mbaci(
+    y_bio[mask_c3], u_id[mask_c3], t_yr[mask_c3],
+    Float64[g == 3 ? 1.0 : 0.0 for g in g_coh[mask_c3]],
+    Float64[t >= 3 ? 1.0 : 0.0 for t in t_yr[mask_c3]];
+    vcov_type = :cr2, wild_boot = 499, rng = Xoshiro(501),
+)
+```
+
+```{julia}
+#| echo: false
+md_table(
+    ["Estimator / Aggregation", "Estimate", "SE", "95% CI / p-value", "True Value"],
+    [
+        ["Callaway–Sant'Anna Overall ATT (group)", cs.overall_att, cs.overall_se, "[$(fmt(cs.overall_ci[1]; digits=2)), $(fmt(cs.overall_ci[2]; digits=2))]", 3.50],
+        ["Cohort g = 3 post-treatment ATT", cs.group_att[3][1], cs.group_att[3][2], "4 post periods", 2.75],
+        ["Cohort g = 5 post-treatment ATT", cs.group_att[5][1], cs.group_att[5][2], "2 post periods", 4.25],
+        ["Dynamic event time e = 0 (onset)", cs.dynamic_att[0][1], cs.dynamic_att[0][2], "Immediate impact", 3.00],
+        ["MBACI (Cohort 3 vs Control, CR2)", mb.estimate, mb.se, "Wild boot p = $(fmt(mb.wild_boot_p; digits = 4))", 2.75],
+    ];
+    digits = 3,
+)
+```
+
+## 2. Abadie Synthetic Control and In-Space Placebo Inference
+
+For a single flagship reserve where no single control site provides a credible
+counterfactual, `fit_synthetic_control` constructs the optimal convex combination of
+donor reserves matching pre-intervention trajectories, and `placebo_test` quantifies
+permutation significance across all donor units [@Abadie2010].
+
+```{julia}
+rng_sc = Xoshiro(202606)
+T_sc = 16
+J_sc = 10
+pre = collect(1:10)
+F = hcat(collect(1.0:T_sc) .* 0.45, sin.(collect(1.0:T_sc) ./ 2.5) .* 2.8)
+loadings = randn(rng_sc, J_sc, 2)
+Y0 = F * loadings' .+ 0.08 .* randn(rng_sc, T_sc, J_sc)
+w_true = vcat([0.45, 0.35, 0.20], zeros(J_sc - 3))
+y1 = Y0 * w_true .+ vcat(zeros(10), [1.5, 2.5, 3.2, 3.6, 3.8, 4.0])
+
+sc = fit_synthetic_control(y1, Y0, pre)
+pt = placebo_test(hcat(y1, Y0), 1, pre; kind = :in_space)
+```
+
+```{julia}
+#| echo: false
+es_keys = sort!(collect(keys(cs.dynamic_att)))
+es_vals = [cs.dynamic_att[e][1] for e in es_keys]
+es_errs = [1.96 * cs.dynamic_att[e][2] for e in es_keys]
+p_cs = Plots.scatter(
+    es_keys, es_vals; yerror = es_errs, color = :navy, markersize = 5,
+    xlabel = "Relative Event Time (e = t - g)", ylabel = "Dynamic ATT(e)",
+    title = "Callaway–Sant'Anna Dynamic Event Study", label = "ATT(e) ± 95% CI",
+    ylims = (-0.6, 4.3), legend = :topleft,
+)
+Plots.hline!(p_cs, [0.0]; linestyle = :dash, color = :gray40, label = "")
+Plots.vline!(p_cs, [-0.5]; linestyle = :dot, color = :firebrick, label = "MPA enactment")
+
+p_sc = Plots.plot(
+    1:T_sc, pt.placebo_gaps[:, 2:end];
+    color = :gray75, alpha = 0.7, linewidth = 1.2, label = "",
+    xlabel = "Year (t)", ylabel = "Treated − Synthetic Control Gap",
+    title = "Synthetic Control vs Donor Placebos (p = $(fmt(pt.p_value; digits = 3)))",
+    ylims = (-10.0, 5.2), legend = :bottomleft,
+)
+Plots.plot!(p_sc, 1:T_sc, sc.gaps; color = :steelblue, linewidth = 3, label = "Flagship MPA (treated)")
+Plots.vline!(p_sc, [10.5]; linestyle = :dash, color = :firebrick, label = "Protection start")
+Plots.hline!(p_sc, [0.0]; linestyle = :dot, color = :black, label = "")
+
+png_figure(Plots.plot(p_cs, p_sc; layout = (1, 2), size = (920, 380)))
+```
+
+## 3. Confounding Sensitivity Triad: Rosenbaum, Cinelli–Hazlett OVB, and E-Value
+
+How strong would an unmeasured confounder need to be to overturn an observational
+conservation finding? We evaluate all three modern sensitivity frameworks:
+
+```{julia}
+# (a) Rosenbaum Wilcoxon signed-rank bounds on 15 matched site pairs
+diffs = [2.1, 3.4, 1.8, 4.0, 2.7, 3.1, 1.5, 2.9, 3.8, -0.4, 2.2, 3.0, 2.6, 1.9, 3.3]
+rb = rosenbaum_bounds(diffs; gammas = [1.0, 1.5, 2.0, 3.0, 4.0, 5.0])
+
+# (b) Cinelli & Hazlett (2020) OVB sensitivity on MBACI estimate (df = 38)
+ovb = ovb_sensitivity(mb.estimate, mb.se, 38; q = 1.0, alpha = 0.05, r2dz_x = 0.10, r2yz_dx = 0.15)
+
+# (c) VanderWeele & Ding (2017) E-value for Risk Ratio = 2.6 (95% CI [1.7, 4.0])
+ev = e_value(2.6; lo = 1.7, hi = 4.0, measure = :rr)
+```
+
+```{julia}
+#| echo: false
+md_table(
+    ["Sensitivity Diagnostic", "Key Metric", "Interpretation"],
+    [
+        ["Rosenbaum Wilcoxon Bounds", "Γ* = $(fmt(rb.gamma_critical; digits = 2))", "Unobserved confounding must multiply treatment odds by > $(fmt(rb.gamma_critical; digits = 2))× to push p > 0.05"],
+        ["Cinelli–Hazlett OVB (RV_q)", "RV_q = $(fmt(ovb.rv_q; digits = 3))", "Confounder explaining ≥ $(fmt(100 * ovb.rv_q; digits = 1))% of both residual treatment & outcome variance nullifies point estimate"],
+        ["Cinelli–Hazlett OVB (RV_{q,α})", "RV_{q,α} = $(fmt(ovb.rv_qa; digits = 3))", "Minimum equal partial R² to render estimate insignificant at α = 0.05"],
+        ["VanderWeele–Ding E-Value (RR)", "E = $(fmt(ev.point; digits = 2)) (CI: $(fmt(ev.ci_bound; digits = 2)))", "Minimum RR-scale confounder strength with both treatment and outcome"],
+    ],
+)
+```
+
+## 4. Decision-Theoretic Value of Information (`DecisionAnalysis`) and Provenance Bridges
+
+Which causal study design should a conservation agency fund before committing to a
+costly restoration programme? Through our `DecisionAnalysis` extension,
+`compare_causal_designs_voi` converts `:rct`, `:mbaci`, `:did`, `:synthetic_control`,
+`:baci`, `:ci`, and `:after_only` into calibrated finite `Experiment` kernels and
+prices each design's **EVSI**, **ENBS**, and **Blackwell deficiency** relative to an
+RCT, while `AdaptiveManagement`, `ResilienceCore`, and `ModelProvenance` close the
+loop from causal evidence to audited policy.
+
+```{julia}
+payoffs = PayoffTable(
+    [:status_quo, :large_scale_restore],
+    [:harmful, :neutral, :beneficial],
+    [0.0 0.0 0.0; -5.0 -0.8 7.5],
+)
+dp = DecisionProblem(payoffs, [0.25, 0.35, 0.40])
+state_effects = [-1.0, 0.0, 1.5]
+study_costs = Dict(
+    :rct => 1.20, :mbaci => 0.45, :did => 0.40,
+    :synthetic_control => 0.35, :baci => 0.25, :ci => 0.15, :after_only => 0.08,
+)
+voi_tbl = compare_causal_designs_voi(
+    dp, [:rct, :mbaci, :did, :synthetic_control, :baci, :ci, :after_only], state_effects;
+    costs = study_costs, confounding_bias = 0.35, confounding_sd = 0.75, bins = 20,
+)
+
+# Audit trail (ResilienceCore) and Evidence Record (ModelProvenance)
+ledger = causal_derivation_ledger(cs; model_name = :mpa_staggered_did)
+param  = causal_estimate_to_parameter(
+    cs, :mpa_biomass_lift;
+    label = "No-take MPA biomass gain", units = "t ha^-1",
+    citation_keys = ["CallawaySantAnna2021"], source_system = "Coral reef network",
+)
+gap_ovb = confounding_knowledge_gap(:gap_ovb, :mpa_biomass_lift, ovb; estimated_study_cost = 0.45)
+```
+
+```{julia}
+#| echo: false
+md_table(
+    ["Design", "Estimator SD", "Study Cost", "EVSI", "ENBS", "Blackwell Deficiency vs RCT"],
+    [
+        [r.design, r.estimator_sd, r.cost, r.evsi, r.enbs, r.blackwell_deficiency]
+            for r in voi_tbl.rows
+    ];
+    digits = 3,
+)
+```
+
+```{julia}
+#| echo: false
+label_map = Dict(
+    :rct => "RCT", :mbaci => "MBACI", :did => "DiD",
+    :synthetic_control => "Synth", :baci => "BACI", :ci => "CI", :after_only => "After",
+)
+d_names = [label_map[r.design] for r in voi_tbl.rows]
+defs = [r.blackwell_deficiency for r in voi_tbl.rows]
+p_voi = Plots.bar(
+    d_names, [r.evsi for r in voi_tbl.rows];
+    ylabel = "Decision Payoff Units",
+    title = "Study Design EVSI vs ENBS (EVPI = $(fmt(voi_tbl.evpi; digits = 2)))",
+    label = "EVSI", color = :steelblue, xrotation = 25,
+    ylims = (0.0, voi_tbl.evpi * 1.25), legend = :topright,
+)
+Plots.hline!(p_voi, [voi_tbl.evpi]; linestyle = :dash, color = :gray35, linewidth = 1.5, label = "EVPI")
+Plots.scatter!(
+    p_voi, d_names, [r.enbs for r in voi_tbl.rows];
+    label = "ENBS (EVSI − Cost)", color = :firebrick, markersize = 7, markershape = :diamond,
+)
+
+p_def = Plots.bar(
+    d_names, defs;
+    ylabel = "Blackwell Deficiency δ(design, RCT)",
+    title = "Information Loss Relative to RCT",
+    label = "Deficiency", color = :darkorange, xrotation = 25,
+    ylims = (0.0, max(maximum(defs) * 1.25, 0.05)), legend = :topleft,
+)
+
+png_figure(Plots.plot(p_voi, p_def; layout = (1, 2), size = (920, 380)))
+```
+
+Although an RCT achieves zero Blackwell deficiency and the highest gross `EVSI`, a
+replicated `MBACI` or `DiD` design can deliver the highest **Expected Net Benefit of
+Sampling (`ENBS`)** once field implementation costs are accounted for—demonstrating
+directly how causal inference rigor integrates with conservation decision analysis.
+
+## References
