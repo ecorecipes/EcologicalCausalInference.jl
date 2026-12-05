@@ -1,0 +1,24 @@
+{
+  "schema": "balke-pearl-bound/1",
+  "p_xy_given_z": {
+    "p00_0": "7/10",
+    "p00_1": "1/10",
+    "p01_0": "1/10",
+    "p01_1": "1/10",
+    "p10_0": "1/10",
+    "p10_1": "3/5",
+    "p11_0": "1/10",
+    "p11_1": "1/5"
+  },
+  "claims": {
+    "ate_lower": "0",
+    "ate_upper": "1/2",
+    "natural_lower": "-1/10",
+    "natural_upper": "4/5",
+    "p_y1_do_x1_lower": "1/5",
+    "p_y1_do_x1_upper": "9/10",
+    "p_y1_do_x0_lower": "3/5",
+    "p_y1_do_x0_upper": "3/10",
+    "itt": "3/5"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "tian-pearl-attribution/1",
+  "observational": {
+    "p00": "2/5",
+    "p01": "1/10",
+    "p10": "1/10",
+    "p11": "2/5"
+  },
+  "experimental": {
+    "p_y1_do_x1": "2/5",
+    "p_y1_do_x0": "3/5"
+  },
+  "monotonic": true,
+  "claims": {
+    "pns_lower": "-1/5",
+    "pns_upper": "-1/5",
+    "pn_lower": "-1/4",
+    "pn_upper": "-1/4",
+    "ps_lower": "-1/4",
+    "ps_upper": "-1/4"
+  }
+}

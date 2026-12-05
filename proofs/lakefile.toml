@@ -1,0 +1,27 @@
+name = "ecological_causal_inference_proofs"
+defaultTargets = ["EcologicalCausalInferenceProofs"]
+# Share one dependency checkout (Mathlib ~7 GB) across the ecosystem's proofs/ projects. See ADR 0005.
+packagesDir = "../../.lake-packages"
+
+[[require]]
+name = "mdgen"
+git = "https://github.com/Seasawher/mdgen"
+rev = "v4.30.0"
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.30.0"
+
+[[lean_lib]]
+name = "EcologicalCausalInferenceProofs"
+
+[[lean_exe]]
+name = "check_certificate"
+root = "CheckCertificate"
+
+# ShadowBench SA-PASS semantic-alignment shadow modules (`make shadows`).
+[[lean_lib]]
+name = "Shadows"
+srcDir = "."
+globs = ["EcologicalCausalInferenceProofs.Shadows.+"]

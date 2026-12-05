@@ -1,0 +1,31 @@
+{
+  "schema": "shadowbench-sa-pass/1",
+  "reference": "https://arxiv.org/html/2608.29270v1",
+  "library": "EcologicalCausalInferenceProofs",
+  "claims": [
+    {
+      "id": "eci.balke-pearl",
+      "module": "BalkePearlBounds",
+      "shadows": 4,
+      "informal_claim": "Every binary IV response-type distribution compatible with observational conditionals satisfies Pearl's four IV inequalities, the 8-term Balke–Pearl sharp ATE bounds, and sharp interventional arm bounds; every valid table satisfying Pearl's IV inequalities yields non-empty Balke–Pearl bounds inside [-1, 1] that are at least as tight as per-arm Manski no-assumption bounds and Robins–Manski–Pearl natural bounds."
+    },
+    {
+      "id": "eci.tian-pearl",
+      "module": "TianPearlCausation",
+      "shadows": 4,
+      "informal_claim": "Every counterfactual distribution compatible with observational joint and experimental marginal probabilities satisfies Tian–Pearl sharp bounds on PNS, PN (under P(X=1,Y=1) > 0), and PS (under P(X=0,Y=0) > 0); under monotonicity p_{10} = 0 all three collapse to exact point-identified rational formulas, and every consistent positive table yields non-empty intervals inside [0, 1]."
+    },
+    {
+      "id": "eci.adjustment-set",
+      "module": "AdjustmentSetSoundness",
+      "shadows": 4,
+      "informal_claim": "Every FinDAG with topological rank witness is strictly acyclic and mutilateOut deletes exactly outgoing edges from X; computable Bayes-Ball checkDSep is sound and complete for Pearl's Nodup active-trail d-separation via DAG walk-to-trail collapse; checkBackdoor and checkFrontdoor are sound and complete for Pearl's Back-Door and Front-Door graphical identification criteria."
+    },
+    {
+      "id": "eci.causal-certificates",
+      "module": "CausalCertificates",
+      "shadows": 3,
+      "informal_claim": "Accepted balke-pearl-bound/1, tian-pearl-attribution/1, and adjustment-set-witness/1 certificates carry machine-checked soundness theorems guaranteeing universal compatibility bounds for every response-type/counterfactual distribution and acyclic DAG Back-Door / Front-Door graphical validity."
+    }
+  ]
+}

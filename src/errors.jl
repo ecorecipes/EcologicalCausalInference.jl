@@ -76,3 +76,37 @@ function Base.showerror(io::IO, e::MissingCausalExtensionError)
         "` to load its EcologicalCausalInference.jl extension.",
     )
 end
+
+"""
+    InexactCertificateError <: EcologicalCausalError
+
+Raised when an exact Lean 4 certificate exporter receives floating-point or other non-exact
+numeric inputs instead of exact `Integer` or `Rational` values.
+"""
+struct InexactCertificateError <: EcologicalCausalError
+    what::String
+    type_name::String
+end
+
+function Base.showerror(io::IO, e::InexactCertificateError)
+    return print(
+        io,
+        "InexactCertificateError: ", e.what, " must have exact Integer or Rational values, got ",
+        e.type_name, ".",
+    )
+end
+
+"""
+    CausalValidationError <: EcologicalCausalError
+
+Raised when an input fails exact pre-export certificate validation (such as non-normalised
+probabilities, Pearl IV inequality violations, observational–experimental inconsistency,
+positivity violations, or an invalid graphical back-door or front-door witness).
+"""
+struct CausalValidationError <: EcologicalCausalError
+    msg::String
+end
+
+function Base.showerror(io::IO, e::CausalValidationError)
+    return print(io, "CausalValidationError: ", e.msg)
+end

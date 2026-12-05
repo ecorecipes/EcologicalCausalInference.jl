@@ -19,6 +19,8 @@ IdentificationError
 EstimationError
 CausalConvergenceError
 MissingCausalExtensionError
+InexactCertificateError
+CausalValidationError
 ```
 
 ## Module 1: Graphical Causal Models, SWIGs, do-Calculus & Complete Identification
@@ -165,6 +167,17 @@ placebo_test
 rosenbaum_bounds
 ovb_sensitivity
 e_value
+```
+
+## Module 7: Machine-Checked Lean 4.30 Exact Certificates
+
+```@docs
+BALKE_PEARL_CERTIFICATE_SCHEMA
+TIAN_PEARL_CERTIFICATE_SCHEMA
+ADJUSTMENT_SET_CERTIFICATE_SCHEMA
+export_balke_pearl_certificate
+export_tian_pearl_certificate
+export_adjustment_certificate
 ```
 
 ## Weak-Dependency Extensions

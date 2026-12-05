@@ -1,0 +1,11 @@
+{
+  "schema": "adjustment-set-witness/1",
+  "kind": "frontdoor",
+  "n_vertices": 4,
+  "vertices": ["U", "X", "M", "Y"],
+  "edges": [[0, 1], [0, 3], [1, 2], [2, 3], [1, 3]],
+  "topo_rank": [0, 1, 2, 3],
+  "treatment": [1],
+  "outcome": [3],
+  "adjustment_set": [2]
+}

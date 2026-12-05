@@ -26,6 +26,7 @@ end
 pages = Any[
     "Home" => "index.md",
     "User Guide" => "guide.md",
+    "Certificates & Lean 4 Proofs" => "certificates.md",
 ]
 tutorials = tutorial_pages()
 isempty(tutorials) || push!(pages, "Tutorials" => tutorials)

@@ -1,0 +1,11 @@
+{
+  "schema": "adjustment-set-witness/1",
+  "kind": "backdoor",
+  "n_vertices": 3,
+  "vertices": ["Z", "X", "Y"],
+  "edges": [[0, 1], [1, 2], [2, 0]],
+  "topo_rank": [0, 1, 2],
+  "treatment": [1],
+  "outcome": [2],
+  "adjustment_set": [0]
+}

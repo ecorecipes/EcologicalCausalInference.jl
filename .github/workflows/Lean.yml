@@ -1,0 +1,37 @@
+name: Lean
+on:
+  push:
+    branches: [main]
+    paths: ['proofs/**', '.github/workflows/Lean.yml']
+  pull_request:
+    paths: ['proofs/**', '.github/workflows/Lean.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use a local packages directory in CI
+        working-directory: proofs
+        run: |
+          sed -i 's#^packagesDir = .*#packagesDir = ".lake/packages"#' lakefile.toml
+          python3 -c 'import json; p = "lake-manifest.json"; m = json.load(open(p)); m["packagesDir"] = ".lake/packages"; json.dump(m, open(p, "w"), indent=1)'
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: proofs
+          use-github-cache: false
+          use-mathlib-cache: 'true'
+          build-args: "--wfail"
+      - name: Axiom audit
+        working-directory: proofs
+        run: make audit
+      - name: SA-PASS semantic alignment shadows
+        working-directory: proofs
+        run: make shadows
+      - name: Certificate fixtures
+        working-directory: proofs
+        run: make check-fixtures

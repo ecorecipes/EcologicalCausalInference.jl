@@ -1,6 +1,6 @@
 name = "EcologicalCausalInference"
 uuid = "898c9469-430a-4092-92f5-57bd1636a498"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Simon Frost <sdwfrost@gmail.com>"]
 
 [deps]

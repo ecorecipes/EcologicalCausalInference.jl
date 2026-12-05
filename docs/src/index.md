@@ -44,6 +44,11 @@ modern conservation econometrics.
   (Callaway & Sant'Anna 2021), `fit_synthetic_control` + `placebo_test` (Abadie et al.
   2010), `rosenbaum_bounds`, `ovb_sensitivity` (Cinelli & Hazlett 2020), and
   `e_value` (VanderWeele & Ding 2017).
+- **Machine-Checked Lean 4.30 Proofs & Exact Certificates (`src/certificates.jl`, `proofs/`):**
+  `export_balke_pearl_certificate` (`"balke-pearl-bound/1"`),
+  `export_tian_pearl_certificate` (`"tian-pearl-attribution/1"`), and
+  `export_adjustment_certificate` (`"adjustment-set-witness/1"`), verified independently by
+  `lake exe check_certificate` with zero `sorry` and 100% ShadowBench SA-PASS coverage.
 - **Optional Weak-Dependency Extensions**:
   `DecisionAnalysis` (`causal_design_experiment`, `compare_causal_designs_voi`),
   `AdaptiveManagement` (`dynamic_regime_to_policy`),

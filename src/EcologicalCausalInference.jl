@@ -47,6 +47,10 @@ Provides:
   [`fit_staggered_did`](@ref) (Callaway & Sant'Anna 2021), [`fit_synthetic_control`](@ref),
   [`placebo_test`](@ref), [`rosenbaum_bounds`](@ref), [`ovb_sensitivity`](@ref) (Cinelli &
   Hazlett 2020), and [`e_value`](@ref) (VanderWeele & Ding 2017).
+- **Exact Lean 4.30 machine-checked certificates (`src/certificates.jl`, `proofs/`):**
+  [`BALKE_PEARL_CERTIFICATE_SCHEMA`](@ref), [`export_balke_pearl_certificate`](@ref),
+  [`TIAN_PEARL_CERTIFICATE_SCHEMA`](@ref), [`export_tian_pearl_certificate`](@ref),
+  [`ADJUSTMENT_SET_CERTIFICATE_SCHEMA`](@ref), and [`export_adjustment_certificate`](@ref).
 - **Optional weak-dependency extensions**:
   `DecisionAnalysis` ([`causal_design_experiment`](@ref), [`compare_causal_designs_voi`](@ref)),
   `AdaptiveManagement` ([`dynamic_regime_to_policy`](@ref)),
@@ -67,7 +71,8 @@ using Tables: Tables
 
 # Exceptions (ADR 0013)
 export EcologicalCausalError, CausalGraphError, IdentificationError, EstimationError,
-    CausalConvergenceError, MissingCausalExtensionError
+    CausalConvergenceError, MissingCausalExtensionError, InexactCertificateError,
+    CausalValidationError
 
 # Module 1: Graphical Causal Models, SWIGs, do-Calculus, ID & Transportability
 export AbstractCausalGraph, CausalDAG, ADMG, SWIG, ConditionalIndependence,
@@ -117,6 +122,12 @@ export causal_design_experiment, compare_causal_designs_voi, dynamic_regime_to_p
     causal_derivation_ledger, causal_estimate_to_parameter, confounding_knowledge_gap,
     design_observation_channel
 
+# Module 7: Machine-Checked Lean 4.30 Exact Certificate Exporters
+export BALKE_PEARL_CERTIFICATE_SCHEMA, TIAN_PEARL_CERTIFICATE_SCHEMA,
+    ADJUSTMENT_SET_CERTIFICATE_SCHEMA
+export export_balke_pearl_certificate, export_tian_pearl_certificate,
+    export_adjustment_certificate
+
 include("errors.jl")
 include("utils.jl")
 include("graphs_and_id.jl")
@@ -126,6 +137,7 @@ include("time_varying.jl")
 include("iv_bounds_mediation.jl")
 include("quasi_experimental.jl")
 include("confounding_sensitivity.jl")
+include("certificates.jl")
 include("extensions.jl")
 
 end # module EcologicalCausalInference

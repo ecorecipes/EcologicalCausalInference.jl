@@ -47,7 +47,13 @@ modern conservation econometrics.
      (Callaway & Sant'Anna 2021), `fit_synthetic_control` + `placebo_test` (Abadie et al.
      2010), `rosenbaum_bounds`, `ovb_sensitivity` (Cinelli & Hazlett 2020), and `e_value`
      (VanderWeele & Ding 2017).
-7. **Weak-Dependency Extensions (`ext/`):**
+7. **Machine-Checked Lean 4.30 Proofs & Exact Certificates (`src/certificates.jl`, `proofs/`):**
+   - Pure-Julia exact rational & graphical JSON certificate exporters (`export_balke_pearl_certificate`,
+     `export_tian_pearl_certificate`, `export_adjustment_certificate`) for schemas
+     `"balke-pearl-bound/1"`, `"tian-pearl-attribution/1"`, and `"adjustment-set-witness/1"`,
+     backed by Lean 4.30 proofs (`proofs/`), axiom auditing (`make audit`), ShadowBench
+     SA-PASS semantic alignment (`make shadows`), and `lake exe check_certificate`.
+8. **Weak-Dependency Extensions (`ext/`):**
    - `DecisionAnalysis`: `causal_design_experiment`, `compare_causal_designs_voi`
    - `AdaptiveManagement`: `dynamic_regime_to_policy`
    - `ResilienceCore`: `causal_derivation_ledger`, `derivation_events`, `derivation_ledger`
