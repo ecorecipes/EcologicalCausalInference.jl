@@ -347,15 +347,376 @@ function _fit_mc_gformula_models(data::LongitudinalData, outcome_family::Symbol)
     return cov_models, y_beta
 end
 
-function _simulate_regime_mc(
+const _MAX_BINARY_ENUM_BITS = 6
+
+@inline function _is_static_regime(regime)::Bool
+    return regime === :always_treat || regime === :never_treat || regime isa AbstractVector{<:Real}
+end
+
+function _validate_regime(regime, K::Int)::Nothing
+    if regime === :always_treat || regime === :never_treat || regime isa Function
+        return nothing
+    elseif regime isa AbstractVector{<:Real}
+        length(regime) >= K ||
+            throw(DimensionMismatch("static regime vector length $(length(regime)) < stages $K"))
+        return nothing
+    else
+        throw(
+            ArgumentError(
+                "regime must be :always_treat, :never_treat, a binary vector, or a function (k, l_hist, a_hist) -> 0/1"
+            )
+        )
+    end
+end
+
+@inline function _static_action_at(regime::Symbol, ::Int)::Float64
+    return regime === :always_treat ? 1.0 : 0.0
+end
+@inline function _static_action_at(regime::AbstractVector{<:Real}, k::Int)::Float64
+    return Float64(regime[k])
+end
+@inline function _static_action_at(regime, ::Int)::Float64
+    throw(ArgumentError("expected static regime"))
+end
+
+function _static_regime_actions(regime, K::Int)::Vector{Float64}
+    if regime === :always_treat
+        return ones(Float64, K)
+    elseif regime === :never_treat
+        return zeros(Float64, K)
+    elseif regime isa AbstractVector{<:Real}
+        length(regime) >= K ||
+            throw(DimensionMismatch("static regime vector length $(length(regime)) < stages $K"))
+        return Float64[Float64(regime[k]) for k in 1:K]
+    else
+        throw(ArgumentError("expected static regime"))
+    end
+end
+
+function _fork_crn_rngs(rng::AbstractRNG)::Tuple{Xoshiro, Xoshiro}
+    seed = rand(rng, UInt64)
+    return Xoshiro(seed), Xoshiro(seed)
+end
+
+struct _OutcomeLeafEvaluator
+    y_beta::Vector{Float64}
+    is_binomial::Bool
+end
+
+@inline function _eval_leaf(ev::_OutcomeLeafEvaluator, x::Vector{Float64})::Float64
+    lp = dot(x, ev.y_beta)
+    return ev.is_binomial ? _sigmoid(lp) : lp
+end
+
+struct _LinearCollapsedLeafEvaluator
+    w_direct::Vector{Float64}
+    w_lk::Vector{Float64}
+    cm::_CovariateStageModel
+end
+
+@inline function _eval_leaf(ev::_LinearCollapsedLeafEvaluator, x::Vector{Float64})::Float64
+    val = dot(ev.w_direct, x)
+    cm = ev.cm
+    w_lk = ev.w_lk
+    @inbounds for j in eachindex(w_lk)
+        wj = w_lk[j]
+        wj == 0.0 && continue
+        lp = dot(x, cm.betas[j])
+        e_lkj = cm.is_binary[j] ? _sigmoid(lp) : lp
+        val += wj * e_lkj
+    end
+    return val
+end
+
+@inline function _fill_history_vec!(
+        x::Vector{Float64},
+        l_buf::Vector{Vector{Float64}},
+        a_hist::Vector{Float64},
+        k::Int
+    )::Vector{Float64}
+    @inbounds begin
+        x[1] = 1.0
+        pos = 2
+        for s in 1:k
+            ls = l_buf[s]
+            for j in eachindex(ls)
+                x[pos] = ls[j]
+                pos += 1
+            end
+        end
+        for s in 1:k
+            x[pos] = a_hist[s]
+            pos += 1
+        end
+    end
+    return x
+end
+
+function _cum_cov_dims(data::LongitudinalData)::Vector{Int}
+    K = data.stages
+    P = Vector{Int}(undef, K)
+    acc = 0
+    @inbounds for k in 1:K
+        acc += size(data.L[k], 2)
+        P[k] = acc
+    end
+    return P
+end
+
+# Exact backward linear-tower collapse for Gaussian outcomes under a static regime.
+# Folds every contiguous trailing linear-Gaussian stage k into the affine weight vector w
+# on [1, L_1..L_{k-1}, A_1..A_{k-1}]. Stops at the first stage k* that has a binary
+# covariate (whose conditional expectation sigmoid(eta) is nonlinear in L_{1:k*-1}),
+# collapsing stage k* analytically into a _LinearCollapsedLeafEvaluator without ever
+# pushing E[L_s] through a nonlinear sigmoid.
+function _fold_linear_suffix(
+        cov_models::Vector{_CovariateStageModel},
+        y_beta::Vector{Float64},
+        a_static::Vector{Float64},
+        P::Vector{Int}
+    )::Tuple{Int, Union{_OutcomeLeafEvaluator, _LinearCollapsedLeafEvaluator}}
+    K = length(a_static)
+    w = copy(y_beta)
+    k = K
+    while k >= 2
+        cm = cov_models[k - 1]
+        P_prev = P[k - 1]
+        P_cur = P[k]
+        p_k = P_cur - P_prev
+        n_prev = 1 + P_prev + (k - 1)
+
+        w_direct = zeros(Float64, n_prev)
+        @inbounds for idx in 1:(1 + P_prev)
+            w_direct[idx] = w[idx]
+        end
+        @inbounds w_direct[1] += w[1 + P_cur + k] * a_static[k]
+        @inbounds for s in 1:(k - 1)
+            w_direct[1 + P_prev + s] = w[1 + P_cur + s]
+        end
+        w_lk = Float64[w[1 + P_prev + j] for j in 1:p_k]
+
+        if any(cm.is_binary)
+            return k - 1, _LinearCollapsedLeafEvaluator(w_direct, w_lk, cm)
+        end
+
+        @inbounds for j in 1:p_k
+            wj = w_lk[j]
+            bj = cm.betas[j]
+            for idx in 1:n_prev
+                w_direct[idx] += wj * bj[idx]
+            end
+        end
+        w = w_direct
+        k -= 1
+    end
+    return 1, _OutcomeLeafEvaluator(w, false)
+end
+
+function _find_binary_enum_start(
+        cov_models::Vector{_CovariateStageModel},
+        k_term::Int
+    )::Int
+    enum_start = k_term + 1
+    total_bits = 0
+    for k in k_term:-1:2
+        cm = cov_models[k - 1]
+        if all(cm.is_binary) && (total_bits + length(cm.is_binary) <= _MAX_BINARY_ENUM_BITS)
+            total_bits += length(cm.is_binary)
+            enum_start = k
+        else
+            break
+        end
+    end
+    return enum_start
+end
+
+function _enumerate_binary_suffix(
+        k::Int,
+        k_term::Int,
+        weight::Float64,
+        cov_models::Vector{_CovariateStageModel},
+        regime::R,
+        leaf_ev::E,
+        l_buf::Vector{Vector{Float64}},
+        l_prefixes::Vector{Vector{Vector{Float64}}},
+        a_hist::Vector{Float64},
+        x_bufs::Vector{Vector{Float64}},
+        probs_bufs::Vector{Vector{Float64}}
+    )::Float64 where {R, E}
+    cm = cov_models[k - 1]
+    lk = l_buf[k]
+    pk = length(lk)
+    probs = probs_bufs[k]
+
+    x_prev = _fill_history_vec!(x_bufs[k - 1], l_buf, a_hist, k - 1)
+    @inbounds for j in 1:pk
+        probs[j] = _sigmoid(dot(x_prev, cm.betas[j]))
+    end
+
+    n_states = 1 << pk
+    acc = 0.0
+    @inbounds for mask in 0:(n_states - 1)
+        w_mask = 1.0
+        for j in 1:pk
+            bit_one = ((mask >> (j - 1)) & 1) == 1
+            lk[j] = bit_one ? 1.0 : 0.0
+            w_mask *= bit_one ? probs[j] : (1.0 - probs[j])
+        end
+        w_mask == 0.0 && continue
+        ak = _eval_regime(regime, k, l_prefixes[k], a_hist)
+        push!(a_hist, ak)
+        w_next = weight * w_mask
+        if k < k_term
+            acc += _enumerate_binary_suffix(
+                k + 1, k_term, w_next, cov_models, regime, leaf_ev,
+                l_buf, l_prefixes, a_hist, x_bufs, probs_bufs
+            )
+        else
+            x_term = _fill_history_vec!(x_bufs[k_term], l_buf, a_hist, k_term)
+            acc += w_next * _eval_leaf(leaf_ev, x_term)
+        end
+        pop!(a_hist)
+    end
+    return acc
+end
+
+function _run_rb_plan(
+        data::LongitudinalData,
+        cov_models::Vector{_CovariateStageModel},
+        regime::R,
+        k_term::Int,
+        leaf_ev::E,
+        n_mc::Int,
+        rng::AbstractRNG
+    )::Float64 where {R, E}
+    N = data.n
+    K = data.stages
+    L1 = data.L[1]
+
+    # Zero-allocation O(N) column-major fast path when linear-Gaussian static regime
+    # collapses completely to the baseline stage (k_term == 1).
+    if k_term == 1 && leaf_ev isa _OutcomeLeafEvaluator && !leaf_ev.is_binomial && _is_static_regime(regime)
+        w = leaf_ev.y_beta
+        p1 = size(L1, 2)
+        a1 = _static_action_at(regime, 1)
+        val = @inbounds w[1] + w[2 + p1] * a1
+        @inbounds for j in 1:p1
+            s = 0.0
+            @simd for i0 in 1:N
+                s += L1[i0, j]
+            end
+            val += w[1 + j] * (s / N)
+        end
+        return val
+    end
+
+    l_buf = Vector{Vector{Float64}}(undef, K)
+    probs_bufs = Vector{Vector{Float64}}(undef, K)
+    x_bufs = Vector{Vector{Float64}}(undef, K)
+    cum_p = 0
+    for k in 1:K
+        pk = size(data.L[k], 2)
+        cum_p += pk
+        l_buf[k] = Vector{Float64}(undef, pk)
+        probs_bufs[k] = Vector{Float64}(undef, pk)
+        x_bufs[k] = Vector{Float64}(undef, 1 + cum_p + k)
+    end
+    l_prefixes = Vector{Vector{Float64}}[l_buf[1:k] for k in 1:K]
+    a_hist = Float64[]
+    sizehint!(a_hist, K)
+
+    # Case 1: Fully collapsed to baseline stage (k_term == 1) — deterministic O(N) pass
+    if k_term == 1
+        acc = 0.0
+        l1 = l_buf[1]
+        x1 = x_bufs[1]
+        for i0 in 1:N
+            @inbounds for j in eachindex(l1)
+                l1[j] = L1[i0, j]
+            end
+            empty!(a_hist)
+            a1 = _eval_regime(regime, 1, l_prefixes[1], a_hist)
+            push!(a_hist, a1)
+            _fill_history_vec!(x1, l_buf, a_hist, 1)
+            acc += _eval_leaf(leaf_ev, x1)
+        end
+        return acc / N
+    end
+
+    enum_start = _find_binary_enum_start(cov_models, k_term)
+
+    # Case 2: All remaining stages 2:k_term are small all-binary — exact full-tree enumeration
+    if enum_start == 2
+        acc = 0.0
+        l1 = l_buf[1]
+        for i0 in 1:N
+            @inbounds for j in eachindex(l1)
+                l1[j] = L1[i0, j]
+            end
+            empty!(a_hist)
+            a1 = _eval_regime(regime, 1, l_prefixes[1], a_hist)
+            push!(a_hist, a1)
+            acc += _enumerate_binary_suffix(
+                2, k_term, 1.0, cov_models, regime, leaf_ev,
+                l_buf, l_prefixes, a_hist, x_bufs, probs_bufs
+            )
+        end
+        return acc / N
+    end
+
+    # Case 3: Exact empirical baseline stratification with m = max(1, cld(n_mc, N)) reps
+    # over stochastic stages 2:(enum_start - 1), plus exact binary suffix & leaf collapse.
+    m = max(1, cld(n_mc, N))
+    k_sim_end = enum_start - 1
+    acc = 0.0
+    l1 = l_buf[1]
+    for i0 in 1:N
+        @inbounds for j in eachindex(l1)
+            l1[j] = L1[i0, j]
+        end
+        empty!(a_hist)
+        a1 = _eval_regime(regime, 1, l_prefixes[1], a_hist)
+        for _ in 1:m
+            resize!(a_hist, 1)
+            @inbounds a_hist[1] = a1
+            for k in 2:k_sim_end
+                x_prev = _fill_history_vec!(x_bufs[k - 1], l_buf, a_hist, k - 1)
+                cm = cov_models[k - 1]
+                lk = l_buf[k]
+                @inbounds for j in eachindex(lk)
+                    lp = dot(x_prev, cm.betas[j])
+                    if cm.is_binary[j]
+                        lk[j] = rand(rng) < _sigmoid(lp) ? 1.0 : 0.0
+                    else
+                        lk[j] = lp + cm.sigmas[j] * randn(rng)
+                    end
+                end
+                ak = _eval_regime(regime, k, l_prefixes[k], a_hist)
+                push!(a_hist, ak)
+            end
+            if enum_start <= k_term
+                acc += _enumerate_binary_suffix(
+                    enum_start, k_term, 1.0, cov_models, regime, leaf_ev,
+                    l_buf, l_prefixes, a_hist, x_bufs, probs_bufs
+                )
+            else
+                x_term = _fill_history_vec!(x_bufs[k_term], l_buf, a_hist, k_term)
+                acc += _eval_leaf(leaf_ev, x_term)
+            end
+        end
+    end
+    return acc / (N * m)
+end
+
+function _simulate_regime_mc_naive(
         data::LongitudinalData,
         cov_models::Vector{_CovariateStageModel},
         y_beta::Vector{Float64},
         outcome_family::Symbol,
-        regime,
+        regime::R,
         n_mc::Int,
         rng::AbstractRNG
-    )::Float64
+    )::Float64 where {R}
     N, K = data.n, data.stages
     acc = 0.0
     for _ in 1:n_mc
@@ -400,19 +761,63 @@ function _simulate_regime_mc(
     return acc / n_mc
 end
 
+function _simulate_regime_mc(
+        data::LongitudinalData,
+        cov_models::Vector{_CovariateStageModel},
+        y_beta::Vector{Float64},
+        outcome_family::Symbol,
+        regime::R,
+        n_mc::Int,
+        rng::AbstractRNG;
+        method::Symbol = :rao_blackwell
+    )::Float64 where {R}
+    K = data.stages
+    _validate_regime(regime, K)
+    if method === :naive_mc
+        return _simulate_regime_mc_naive(
+            data, cov_models, y_beta, outcome_family, regime, n_mc, rng
+        )
+    elseif method !== :rao_blackwell
+        throw(ArgumentError("method must be :rao_blackwell or :naive_mc, got :$method"))
+    end
+
+    if outcome_family === :gaussian && _is_static_regime(regime) && K >= 2
+        a_static = _static_regime_actions(regime, K)
+        P = _cum_cov_dims(data)
+        k_term, leaf_ev = _fold_linear_suffix(cov_models, y_beta, a_static, P)
+        if leaf_ev isa _OutcomeLeafEvaluator
+            return _run_rb_plan(data, cov_models, regime, k_term, leaf_ev, n_mc, rng)
+        else
+            return _run_rb_plan(data, cov_models, regime, k_term, leaf_ev, n_mc, rng)
+        end
+    end
+
+    leaf_ev = _OutcomeLeafEvaluator(y_beta, outcome_family === :binomial)
+    return _run_rb_plan(data, cov_models, regime, K, leaf_ev, n_mc, rng)
+end
+
 """
     fit_longitudinal_gformula(data::LongitudinalData; regime_treated = :always_treat,
                               regime_control = :never_treat, n_mc = 2000,
                               outcome_family = :gaussian, n_boot = 0,
-                              alpha = 0.05, rng = Xoshiro(42)) -> LongitudinalGFormulaResult
+                              alpha = 0.05, rng = Xoshiro(42),
+                              method = :rao_blackwell) -> LongitudinalGFormulaResult
 
 Estimate counterfactual means ``E[Y^{g_1}]``, ``E[Y^{g_0}]``, and their contrast under
-static or dynamic treatment regimes via the Monte Carlo sequential parametric g-formula
+static or dynamic treatment regimes via the sequential parametric g-formula
 (Hernán & Robins 2026, Ch. 21.1).
 
 A dynamic regime is any Julia function `g(k, l_hist, a_hist) -> 0 or 1` mapping stage
 `k`, covariate history `l_hist::Vector{Vector{Float64}}`, and prior treatment history
 `a_hist::Vector{Float64}` to a binary action.
+
+- `method = :rao_blackwell` (default): combines exact empirical baseline stratification
+  over all `1:N` subjects, exact analytical stage-``K`` / linear-tower marginalisation for
+  linear-Gaussian static regimes, exact binary tree enumeration for small all-binary
+  suffixes (``\\le 6`` bits) without Jensen bias, and Common Random Numbers (CRN) across
+  `regime_treated` and `regime_control` (including inside every bootstrap replicate).
+- `method = :naive_mc`: unstratified Monte Carlo simulation resampling baseline rows with
+  replacement and independent RNG streams.
 """
 function fit_longitudinal_gformula(
         data::LongitudinalData;
@@ -422,14 +827,37 @@ function fit_longitudinal_gformula(
         outcome_family::Symbol = :gaussian,
         n_boot::Int = 0,
         alpha::Float64 = _DEFAULT_ALPHA,
-        rng::AbstractRNG = Xoshiro(42)
+        rng::AbstractRNG = Xoshiro(42),
+        method::Symbol = :rao_blackwell
     )::LongitudinalGFormulaResult
     outcome_family in (:gaussian, :binomial) ||
         throw(ArgumentError("outcome_family must be :gaussian or :binomial"))
+    method in (:rao_blackwell, :naive_mc) ||
+        throw(ArgumentError("method must be :rao_blackwell or :naive_mc, got :$method"))
     n_mc >= 10 || throw(ArgumentError("n_mc must be >= 10"))
+    _validate_regime(regime_treated, data.stages)
+    _validate_regime(regime_control, data.stages)
     cov_models, y_beta = _fit_mc_gformula_models(data, outcome_family)
-    e1 = _simulate_regime_mc(data, cov_models, y_beta, outcome_family, regime_treated, n_mc, rng)
-    e0 = _simulate_regime_mc(data, cov_models, y_beta, outcome_family, regime_control, n_mc, rng)
+    if method === :rao_blackwell
+        rng1, rng0 = _fork_crn_rngs(rng)
+        e1 = _simulate_regime_mc(
+            data, cov_models, y_beta, outcome_family, regime_treated, n_mc, rng1;
+            method = :rao_blackwell
+        )
+        e0 = _simulate_regime_mc(
+            data, cov_models, y_beta, outcome_family, regime_control, n_mc, rng0;
+            method = :rao_blackwell
+        )
+    else
+        e1 = _simulate_regime_mc(
+            data, cov_models, y_beta, outcome_family, regime_treated, n_mc, rng;
+            method = :naive_mc
+        )
+        e0 = _simulate_regime_mc(
+            data, cov_models, y_beta, outcome_family, regime_control, n_mc, rng;
+            method = :naive_mc
+        )
+    end
     contrast = e1 - e0
 
     se = NaN
@@ -445,8 +873,26 @@ function fit_longitudinal_gformula(
             Cb = data.censored === nothing ? nothing : data.censored[idx, :]
             db = LongitudinalData(data.A[idx, :], Lb, data.Y[idx]; censored = Cb)
             cm_b, yb_b = _fit_mc_gformula_models(db, outcome_family)
-            be1 = _simulate_regime_mc(db, cm_b, yb_b, outcome_family, regime_treated, n_mc, rng)
-            be0 = _simulate_regime_mc(db, cm_b, yb_b, outcome_family, regime_control, n_mc, rng)
+            if method === :rao_blackwell
+                brng1, brng0 = _fork_crn_rngs(rng)
+                be1 = _simulate_regime_mc(
+                    db, cm_b, yb_b, outcome_family, regime_treated, n_mc, brng1;
+                    method = :rao_blackwell
+                )
+                be0 = _simulate_regime_mc(
+                    db, cm_b, yb_b, outcome_family, regime_control, n_mc, brng0;
+                    method = :rao_blackwell
+                )
+            else
+                be1 = _simulate_regime_mc(
+                    db, cm_b, yb_b, outcome_family, regime_treated, n_mc, rng;
+                    method = :naive_mc
+                )
+                be0 = _simulate_regime_mc(
+                    db, cm_b, yb_b, outcome_family, regime_control, n_mc, rng;
+                    method = :naive_mc
+                )
+            end
             boots[b] = be1 - be0
         end
         se = std(boots)

@@ -30,10 +30,11 @@ modern conservation econometrics.
      `fit_causal_survival_gformula`, and `TargetTrialSpec` / `emulate_target_trial`
      (`:itt`, `:per_protocol`, `:clone_censor_weight`).
 4. **Time-Varying Treatments & Treatment–Confounder Feedback (`src/time_varying.jl`):**
-   - `LongitudinalData`, `fit_longitudinal_ipw`, `fit_longitudinal_gformula`,
-     `fit_ice_gformula` (Bang–Robins doubly robust Iterated Conditional Expectations
-     supporting static and dynamic state-dependent regimes), and
-     `fit_longitudinal_gestimation`.
+   - `LongitudinalData`, `fit_longitudinal_ipw`, `fit_longitudinal_gformula`
+     (Rao–Blackwellised baseline stratification, exact linear-tower & small binary-tree
+     collapse, and CRN across treated/control regimes), `fit_ice_gformula` (Bang–Robins
+     doubly robust Iterated Conditional Expectations supporting static and dynamic
+     state-dependent regimes), and `fit_longitudinal_gestimation`.
 5. **Instrumental Variables, Exact Rational Bounds, Structural Counterfactuals & Mediation (`src/iv_bounds_mediation.jl`):**
    - `wald_iv`, `fit_iv_2sls` (classical/HC/CR SEs, weak-IV $F$-stat, Anderson–Rubin CI),
      `check_pearl_iv_inequalities`, exact `Rational` `balke_pearl_bounds` (closed-form &

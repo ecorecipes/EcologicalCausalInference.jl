@@ -37,8 +37,10 @@ verify model robustness:
   [`emulate_target_trial`](@ref): discrete-time causal survival curves and target trial
   emulation (including clone–censor–weight for grace-period interventions).
 - [`LongitudinalData`](@ref) with [`fit_longitudinal_ipw`](@ref),
-  [`fit_longitudinal_gformula`](@ref), [`fit_ice_gformula`](@ref) (Bang–Robins doubly
-  robust ICE supporting state-dependent dynamic regimes), and
+  [`fit_longitudinal_gformula`](@ref) (Rao–Blackwellised with exact empirical baseline
+  stratification, analytical linear-tower / stage-``K`` marginalisation, small all-binary
+  tree enumeration, and CRN across treated/control regimes), [`fit_ice_gformula`](@ref)
+  (Bang–Robins doubly robust ICE supporting state-dependent dynamic regimes), and
   [`fit_longitudinal_gestimation`](@ref) under treatment–confounder feedback.
 
 ## 3. Instrumental Variables, Partial Identification, Counterfactuals & Mediation

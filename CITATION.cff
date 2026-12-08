@@ -4,7 +4,7 @@ message: >-
   it using the metadata below.
 title: "EcologicalCausalInference.jl: causal graphs, do-calculus, g-methods, counterfactuals, and conservation econometrics in Julia"
 type: software
-version: 0.1.1
+version: 0.1.2
 license: MIT
 repository-code: "https://github.com/ecorecipes/EcologicalCausalInference.jl"
 url: "https://ecorecipes.github.io/EcologicalCausalInference.jl/"
