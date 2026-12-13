@@ -171,9 +171,15 @@ md_table(
 )
 ```
 
-Notice how in the PeptAid example, the sharp Balke–Pearl bounds $[-0.23, -0.15]$
-strictly tighten the natural bounds $[-0.54, 0.79]$ (`[-27/50, 79/100]`, matching `bp_pept.natural_lower` / `bp_pept.natural_upper`) and prove that the population
-average treatment effect is strictly negative despite positive raw correlation!
+Notice how in the PeptAid example, the sharp Balke–Pearl bounds
+`{julia} "[$(fmt(Float64(bp_pept.ate_lower))), $(fmt(Float64(bp_pept.ate_upper)))]"`
+(exact rational `{julia} "[$(bp_pept.ate_lower), $(bp_pept.ate_upper)]"`)
+strictly tighten the natural bounds
+`{julia} "[$(fmt(Float64(bp_pept.natural_lower))), $(fmt(Float64(bp_pept.natural_upper)))]"`
+(exact rational `{julia} "[$(bp_pept.natural_lower), $(bp_pept.natural_upper)]"`)
+and prove that the population average treatment effect is strictly negative
+even though the intent-to-treat effect $P(Y = 1 \mid Z = 1) - P(Y = 1 \mid Z = 0) =$
+`{julia} fmt(Float64(bp_pept.itt))` (exact `{julia} string(bp_pept.itt)`) is strongly positive!
 
 ## 4. Counterfactuals, Probabilities of Causation (`PN`, `PS`, `PNS`), and Mediation
 
@@ -246,7 +252,7 @@ abducts the exact unobserved site anomalies and predicts that eliminating nutrie
 loading ($\mathrm{do}(\text{Nutrient} = 0)$) would have reduced hypoxia to
 `{julia} fmt(cf_est.expectation)` (exact posterior variance `{julia} fmt(cf_est.variance)`).
 For causal attribution, Tian–Pearl bounds yield probability of necessity
-$\text{PN} \in [0.75, 1.00]$ (exact rational `[`{julia} string(cp_gen.pn[1])`, `{julia} string(cp_gen.pn[2])`]`)
+$\text{PN} \in [0.75, 1.00]$ (exact rational `{julia} "[$(cp_gen.pn[1]), $(cp_gen.pn[2])]"`)
 without monotonicity, collapsing to exact point identification
 $\text{PN} = 0.75$ (`{julia} string(cp_mon.pn[1])`) under monotonicity.
 

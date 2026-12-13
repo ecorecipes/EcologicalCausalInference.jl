@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Pearl’s Causality: DAGs, SWIGs, do-Calculus, Exact Bounds, Counterfactuals, and Mediation</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -231,8 +234,9 @@ and
 <td style="text-align: right;">no</td>
 </tr>
 <tr>
-<td style="text-align: left;">SWIG exchangeability `Y^x ⟂ X</td>
-<td style="text-align: right;">Z1`</td>
+<td style="text-align: left;">SWIG exchangeability
+<code>Y^x ⟂ X | Z1</code></td>
+<td style="text-align: right;">yes</td>
 </tr>
 <tr>
 <td style="text-align: left;">M-bias detected in
@@ -316,14 +320,16 @@ root=[:Y])</td>
 <td style="text-align: left;">Front-door
 (<code>X -&gt; M -&gt; Y, X &lt;-&gt; Y</code>)</td>
 <td style="text-align: right;">yes</td>
-<td style="text-align: right;">P(Y=1</td>
+<td style="text-align: right;">P(Y=1|do(1)) = 0.835, P(Y=1|do(0)) =
+0.115, ATE = 0.72</td>
 </tr>
 <tr>
 <td style="text-align: left;">Napkin
 (<code>W -&gt; Z -&gt; X -&gt; Y</code>,
 <code>W &lt;-&gt; X,Y</code>)</td>
 <td style="text-align: right;">yes</td>
-<td style="text-align: right;">Q(Y</td>
+<td style="text-align: right;">Q(Y | X) [from ∑_{W} [P(W) * P(X | W, Z)
+* P(Y | W, Z, X)]]</td>
 </tr>
 <tr>
 <td style="text-align: left;">Climate selection diagram
@@ -397,11 +403,12 @@ verbatim.</p>
 </tbody>
 </table>
 <p>Notice how in the PeptAid example, the sharp Balke–Pearl bounds
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>0.23</mn><mo>,</mo><mi>−</mi><mn>0.15</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-0.23, -0.15]</annotation></semantics></math>
-strictly tighten the natural bounds
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>0.99</mn><mo>,</mo><mn>0.34</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-0.99, 0.34]</annotation></semantics></math>
-and prove that the population average treatment effect is strictly
-negative despite positive raw correlation!</p>
+[-0.23, -0.15] (exact rational [-23//100, -3//20]) strictly tighten the
+natural bounds [-0.54, 0.79] (exact rational [-27//50, 79//100]) and
+prove that the population average treatment effect is strictly negative
+even though the intent-to-treat effect
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>=</mo><mn>1</mn><mo>∣</mo><mi>Z</mi><mo>=</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>=</mo><mn>1</mn><mo>∣</mo><mi>Z</mi><mo>=</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo></mrow><annotation encoding="application/x-tex">P(Y = 1 \mid Z = 1) - P(Y = 1 \mid Z = 0) =</annotation></semantics></math>
+0.45 (exact 9//20) is strongly positive!</p>
 <h1 id="4-counterfactuals-probabilities-of-causation-pn-ps-pns-and-mediation">4.
 Counterfactuals, Probabilities of Causation (<code>PN</code>,
 <code>PS</code>, <code>PNS</code>), and Mediation</h1>
@@ -448,10 +455,8 @@ eliminating nutrient loading
 would have reduced hypoxia to 2.5 (exact posterior variance 0.0). For
 causal attribution, Tian–Pearl bounds yield probability of necessity
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">PN</mtext><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mn>0.75</mn><mo>,</mo><mn>1.00</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\text{PN} \in [0.75, 1.00]</annotation></semantics></math>
-(exact rational <code>[</code>{julia}
-string(cp_gen.pn[1])<code>,</code>{julia}
-string(cp_gen.pn[2])<code>]</code>) without monotonicity, collapsing to
-exact point identification
+(exact rational [3//4, 1//1]) without monotonicity, collapsing to exact
+point identification
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">PN</mtext><mo>=</mo><mn>0.75</mn></mrow><annotation encoding="application/x-tex">\text{PN} = 0.75</annotation></semantics></math>
 (3//4) under monotonicity.</p>
 <p>Continue to <a href="../03_quasi_experiments_confounding_and_trial_voi/03_quasi_experiments_confounding_and_trial_voi.html">Vignette

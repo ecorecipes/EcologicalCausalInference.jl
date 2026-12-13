@@ -65,15 +65,15 @@ mb_rep = check_m_bias(g_mbias, :X, :Y)
 
     MBiasReport(has_m_bias=true, nodes=[:M], empty_set_valid=true)
 
-| Graphical Query | Result |
-|:---|---:|
-| Minimal adjustment sets (`g_eco`) | \[\[:Z1\], \[:Z2\]\] |
-| Canonical adjustment set (`g_eco`) | \[:Z1, :P, :Z2\] |
-| SWIG exchangeability `Y^x ⟂ X` (marginal) | no |
-| SWIG exchangeability `Y^x ⟂ X             |            Z1` |  |
-| M-bias detected in `g_mbias`? | yes |
-| M-bias collider node(s) | \[:M\] |
-| Empty set valid in `g_mbias`? | yes |
+| Graphical Query                           |               Result |
+|:------------------------------------------|---------------------:|
+| Minimal adjustment sets (`g_eco`)         | \[\[:Z1\], \[:Z2\]\] |
+| Canonical adjustment set (`g_eco`)        |     \[:Z1, :P, :Z2\] |
+| SWIG exchangeability `Y^x ⟂ X` (marginal) |                   no |
+| SWIG exchangeability `Y^x ⟂ X \| Z1`      |                  yes |
+| M-bias detected in `g_mbias`?             |                  yes |
+| M-bias collider node(s)                   |               \[:M\] |
+| Empty set valid in `g_mbias`?             |                  yes |
 
 ## 2. do-Calculus, Shpitser–Pearl Complete `ID`, and Ecosystem Transportability
 
@@ -125,8 +125,8 @@ tr_rew = check_transportability(sd_reweight, :Restore, :Biomass)
 | Graph / Diagram | Identifiable / Transportable | Formula or Witness |
 |:---|---:|---:|
 | Bow-arc (`X -> Y, X <-> Y`) | no | HedgeWitness(F=\[:X, :Y\], F’=\[:Y\], root=\[:Y\]) |
-| Front-door (`X -> M -> Y, X <-> Y`) | yes | P(Y=1 |
-| Napkin (`W -> Z -> X -> Y`, `W <-> X,Y`) | yes | Q(Y |
+| Front-door (`X -> M -> Y, X <-> Y`) | yes | P(Y=1\|do(1)) = 0.835, P(Y=1\|do(0)) = 0.115, ATE = 0.72 |
+| Napkin (`W -> Z -> X -> Y`, `W <-> X,Y`) | yes | Q(Y \| X) \[from ∑\_{W} \[P(W) \* P(X \| W, Z) \* P(Y \| W, Z, X)\]\] |
 | Climate selection diagram (`S -> Temp`) | yes | mode = `:reweighted`, reweight = \[:Temperature\] |
 
 ## 3. Exact `Rational` Balke–Pearl Bounds, Pearl IV Inequalities, and Manski Bounds
@@ -164,10 +164,13 @@ mb_mtr     = manski_bounds(1 // 2, 4 // 5, 2 // 5; y_min = 0 // 1, y_max = 1 // 
 | Manski No-Assumption | — | \[-3//10 (-0.3), 7//10 (0.7)\] | Width = 1 |
 | Manski Monotone Response (MTR) | — | \[0//1 (0.0), 7//10 (0.7)\] | Lower bound = 0 |
 
-Notice how in the PeptAid example, the sharp Balke–Pearl bounds
-$[-0.23, -0.15]$ strictly tighten the natural bounds $[-0.99, 0.34]$ and
+Notice how in the PeptAid example, the sharp Balke–Pearl bounds \[-0.23,
+-0.15\] (exact rational \[-23//100, -3//20\]) strictly tighten the
+natural bounds \[-0.54, 0.79\] (exact rational \[-27//50, 79//100\]) and
 prove that the population average treatment effect is strictly negative
-despite positive raw correlation!
+even though the intent-to-treat effect
+$P(Y = 1 \mid Z = 1) - P(Y = 1 \mid Z = 0) =$ 0.45 (exact 9//20) is
+strongly positive!
 
 ## 4. Counterfactuals, Probabilities of Causation (`PN`, `PS`, `PNS`), and Mediation
 
@@ -218,8 +221,7 @@ the exact unobserved site anomalies and predicts that eliminating
 nutrient loading ($\mathrm{do}(\text{Nutrient} = 0)$) would have reduced
 hypoxia to 2.5 (exact posterior variance 0.0). For causal attribution,
 Tian–Pearl bounds yield probability of necessity
-$\text{PN} \in [0.75, 1.00]$ (exact rational `[`{julia}
-string(cp_gen.pn\[1\])`,`{julia} string(cp_gen.pn\[2\])`]`) without
+$\text{PN} \in [0.75, 1.00]$ (exact rational \[3//4, 1//1\]) without
 monotonicity, collapsing to exact point identification
 $\text{PN} = 0.75$ (3//4) under monotonicity.
 
@@ -231,27 +233,106 @@ Value-of-Information comparison of ecological study designs.
 
 ## References
 
-- Balke, Alexander, and Judea Pearl. 1997. “Bounds on Treatment Effects from Studies with Imperfect Compliance.” *Journal of the American Statistical Association* 92 (439): 1171–76.
+```@raw html
+<div id="refs" class="references csl-bib-body hanging-indent">
+```
 
+```@raw html
+<div id="ref-BalkePearl1997" class="csl-entry">
+```
 
-- Bareinboim, Elias, and Judea Pearl. 2013. “A General Algorithm for Deciding Transportability of Experimental Results.” *Journal of Causal Inference* 1 (1): 107–34.
+Balke, Alexander, and Judea Pearl. 1997. “Bounds on Treatment Effects
+from Studies with Imperfect Compliance.” *Journal of the American
+Statistical Association* 92 (439): 1171–76.
 
+```@raw html
+</div>
+```
 
-- Hernán, Miguel A., and James M. Robins. 2026. *Causal Inference: What If*. Chapman & Hall/CRC.
+```@raw html
+<div id="ref-BareinboimPearl2013" class="csl-entry">
+```
 
+Bareinboim, Elias, and Judea Pearl. 2013. “A General Algorithm for
+Deciding Transportability of Experimental Results.” *Journal of Causal
+Inference* 1 (1): 107–34.
 
-- Imai, Kosuke, Luke Keele, and Teppei Yamamoto. 2010. “Identification, Inference and Sensitivity Analysis for Causal Mediation Effects.” *Statistical Science* 25 (1): 51–71.
+```@raw html
+</div>
+```
 
+```@raw html
+<div id="ref-HernanRobins2026" class="csl-entry">
+```
 
-- Pearl, Judea. 2009. *Causality: Models, Reasoning, and Inference*. 2nd ed. Cambridge University Press.
+Hernán, Miguel A., and James M. Robins. 2026. *Causal Inference: What
+If*. Chapman & Hall/CRC.
 
+```@raw html
+</div>
+```
 
-- Perković, Emilija, Johannes Textor, Markus Kalisch, and Marloes H. Maathuis. 2018. “Complete Graphical Characterization and Construction of Adjustment Sets in Markov Equivalence Classes of Ancestral Graphs.” *Journal of Machine Learning Research* 18 (220): 1–62.
+```@raw html
+<div id="ref-ImaiKeeleYamamoto2010" class="csl-entry">
+```
 
+Imai, Kosuke, Luke Keele, and Teppei Yamamoto. 2010. “Identification,
+Inference and Sensitivity Analysis for Causal Mediation Effects.”
+*Statistical Science* 25 (1): 51–71.
 
-- Shpitser, Ilya, and Judea Pearl. 2006. “Identification of Joint Interventional Distributions in Recursive Semi-Markovian Causal Models.” *Proceedings of the 21st National Conference on Artificial Intelligence (AAAI)*, 1219–26.
+```@raw html
+</div>
+```
 
+```@raw html
+<div id="ref-Pearl2009" class="csl-entry">
+```
 
-- Tian, Jin, and Judea Pearl. 2000. “Probabilities of Causation: Bounds and Identification.” *Annals of Mathematics and Artificial Intelligence* 28: 287–313.
+Pearl, Judea. 2009. *Causality: Models, Reasoning, and Inference*. 2nd
+ed. Cambridge University Press.
 
+```@raw html
+</div>
+```
 
+```@raw html
+<div id="ref-Perkovic2018" class="csl-entry">
+```
+
+Perković, Emilija, Johannes Textor, Markus Kalisch, and Marloes H.
+Maathuis. 2018. “Complete Graphical Characterization and Construction of
+Adjustment Sets in Markov Equivalence Classes of Ancestral Graphs.”
+*Journal of Machine Learning Research* 18 (220): 1–62.
+
+```@raw html
+</div>
+```
+
+```@raw html
+<div id="ref-ShpitserPearl2006" class="csl-entry">
+```
+
+Shpitser, Ilya, and Judea Pearl. 2006. “Identification of Joint
+Interventional Distributions in Recursive Semi-Markovian Causal Models.”
+*Proceedings of the 21st National Conference on Artificial Intelligence
+(AAAI)*, 1219–26.
+
+```@raw html
+</div>
+```
+
+```@raw html
+<div id="ref-TianPearl2000" class="csl-entry">
+```
+
+Tian, Jin, and Judea Pearl. 2000. “Probabilities of Causation: Bounds
+and Identification.” *Annals of Mathematics and Artificial Intelligence*
+28: 287–313.
+
+```@raw html
+</div>
+```
+
+```@raw html
+</div>
+```

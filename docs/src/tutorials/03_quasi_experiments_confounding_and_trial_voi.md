@@ -19,8 +19,9 @@ econometrics and confounding sensitivity toolkit in
 bridges to `DecisionAnalysis.jl`, `AdaptiveManagement.jl`,
 `ResilienceCore.jl`, and `ModelProvenance.jl`:
 
-- Multiple-BACI (`fit_mbaci`) with CR1/CR2 cluster-robust SEs and
-  Rademacher wild cluster bootstrap (Underwood 1994);
+- Multiple-BACI (Underwood 1994) (`fit_mbaci`) with CR1/CR2
+  cluster-robust SEs (Bell & McCaffrey 2002) and Rademacher wild cluster
+  bootstrap (Cameron, Gelbach & Miller 2008);
 - Event Study pre-trend Wald $F$-tests (`fit_event_study`) and
   Callaway–Sant’Anna (2021) staggered Difference-in-Differences
   (`fit_staggered_did`);
@@ -196,21 +197,81 @@ rigor integrates with conservation decision analysis.
 
 ## References
 
-- Abadie, Alberto, Alexis Diamond, and Jens Hainmueller. 2010. “Synthetic Control Methods for Comparative Case Studies: Estimating the Effect of California’s Tobacco Control Program.” *Journal of the American Statistical Association* 105 (490): 493–505.
+```@raw html
+<div id="refs" class="references csl-bib-body hanging-indent">
+```
 
+```@raw html
+<div id="ref-Abadie2010" class="csl-entry">
+```
 
-- Callaway, Brantly, and Pedro H. C. Sant’Anna. 2021. “Difference-in-Differences with Multiple Time Periods.” *Journal of Econometrics* 225 (2): 200–230.
+Abadie, Alberto, Alexis Diamond, and Jens Hainmueller. 2010. “Synthetic
+Control Methods for Comparative Case Studies: Estimating the Effect of
+California’s Tobacco Control Program.” *Journal of the American
+Statistical Association* 105 (490): 493–505.
 
+```@raw html
+</div>
+```
 
-- Cinelli, Carlos, and Chad Hazlett. 2020. “Making Sense of Sensitivity: Extending Omitted Variable Bias.” *Journal of the Royal Statistical Society: Series B* 82 (1): 39–67.
+```@raw html
+<div id="ref-CallawaySantAnna2021" class="csl-entry">
+```
 
+Callaway, Brantly, and Pedro H. C. Sant’Anna. 2021.
+“Difference-in-Differences with Multiple Time Periods.” *Journal of
+Econometrics* 225 (2): 200–230.
 
-- Rosenbaum, Paul R. 2002. *Observational Studies*. 2nd ed. Springer.
+```@raw html
+</div>
+```
 
+```@raw html
+<div id="ref-CinelliHazlett2020" class="csl-entry">
+```
 
-- Underwood, A. J. 1994. “On Beyond BACI: Sampling Designs That Might Reliably Detect Environmental Disturbances.” *Ecological Applications* 4 (1): 3–15.
+Cinelli, Carlos, and Chad Hazlett. 2020. “Making Sense of Sensitivity:
+Extending Omitted Variable Bias.” *Journal of the Royal Statistical
+Society: Series B* 82 (1): 39–67.
 
+```@raw html
+</div>
+```
 
-- VanderWeele, Tyler J., and Peng Ding. 2017. “Sensitivity Analysis in Observational Research: Introducing the e-Value.” *Annals of Internal Medicine* 167 (4): 268–74.
+```@raw html
+<div id="ref-Rosenbaum2002" class="csl-entry">
+```
 
+Rosenbaum, Paul R. 2002. *Observational Studies*. 2nd ed. Springer.
 
+```@raw html
+</div>
+```
+
+```@raw html
+<div id="ref-Underwood1994" class="csl-entry">
+```
+
+Underwood, A. J. 1994. “On Beyond BACI: Sampling Designs That Might
+Reliably Detect Environmental Disturbances.” *Ecological Applications* 4
+(1): 3–15.
+
+```@raw html
+</div>
+```
+
+```@raw html
+<div id="ref-VanderWeeleDing2017" class="csl-entry">
+```
+
+VanderWeele, Tyler J., and Peng Ding. 2017. “Sensitivity Analysis in
+Observational Research: Introducing the e-Value.” *Annals of Internal
+Medicine* 167 (4): 268–74.
+
+```@raw html
+</div>
+```
+
+```@raw html
+</div>
+```

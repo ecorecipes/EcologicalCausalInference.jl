@@ -19,8 +19,9 @@ econometrics and confounding sensitivity toolkit in
 bridges to `DecisionAnalysis.jl`, `AdaptiveManagement.jl`,
 `ResilienceCore.jl`, and `ModelProvenance.jl`:
 
-- Multiple-BACI (`fit_mbaci`) with CR1/CR2 cluster-robust SEs and
-  Rademacher wild cluster bootstrap (Underwood 1994);
+- Multiple-BACI (Underwood 1994) (`fit_mbaci`) with CR1/CR2
+  cluster-robust SEs (Bell & McCaffrey 2002) and Rademacher wild cluster
+  bootstrap (Cameron, Gelbach & Miller 2008);
 - Event Study pre-trend Wald $F$-tests (`fit_event_study`) and
   Callaway–Sant’Anna (2021) staggered Difference-in-Differences
   (`fit_staggered_did`);

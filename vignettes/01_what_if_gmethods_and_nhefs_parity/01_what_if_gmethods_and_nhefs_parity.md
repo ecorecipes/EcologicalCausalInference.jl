@@ -74,7 +74,7 @@ tmle   = fit_tmle(A, Y, L; cross_fit_folds = 5, rng = Xoshiro(13))
 | SNMM g-estimation (1-param) | 2.462 | 0.037 | 2.391 | 2.534 | Score CI = \[2.25, 2.67\] |
 | Propensity matching (ATT) | 2.489 | 0.071 | 2.35 | 2.629 | 1193 matched |
 | AIPW (5-fold cross-fit) | 2.455 | 0.042 | 2.373 | 2.538 | Doubly robust |
-| TMLE (5-fold cross-fit) | 2.46 | 0.041 | 2.38 | 2.54 |  |
+| TMLE (5-fold cross-fit) | 2.46 | 0.041 | 2.38 | 2.54 | \|mean(EIC)\| = 4.6e-16 |
 
 Notice how all seven causal estimators recover the true
 $\text{ATE} = 2.50$ within tight 95% confidence intervals while the
@@ -196,7 +196,7 @@ ice_dyn = fit_ice_gformula(ldata; regime_treated = dyn_rule, regime_control = :n
 | Longitudinal g-Method | Regime Contrast | Estimate | SE | True Value |
 |:---|---:|---:|---:|---:|
 | Longitudinal IPW MSM | Always vs Never | 4.7 | 0.122 | 4.7 |
-| MC Parametric g-Formula | Always vs Never | 4.771 | NaN | 4.7 |
+| MC Parametric g-Formula | Always vs Never | 4.716 | NaN | 4.7 |
 | Bang–Robins DR ICE g-Formula | Always vs Never | 4.679 | 0.057 | 4.7 |
 | Sequential Blip g-Estimation | psi1 + psi2 | 4.716 | 0.054 | 4.7 |
 | Bang–Robins DR ICE (Dynamic) | Treat iff L_k \> 0 vs Never | 2.583 | 0.067 | Dynamic |

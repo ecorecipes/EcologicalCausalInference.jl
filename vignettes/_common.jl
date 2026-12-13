@@ -24,7 +24,7 @@ fmt(::Nothing; digits = 3) = "—"
 fmt(x; digits = 3) = string(x)
 
 function md_table(header, rows; digits = 3)
-    cell(x) = x isa AbstractString ? x : fmt(x; digits)
+    cell(x) = replace(x isa AbstractString ? x : fmt(x; digits), r"(?<!\\)\|" => "\\|")
     io = IOBuffer()
     println(io, "| ", join(cell.(header), " | "), " |")
     println(io, "|:--", repeat("|--:", length(header) - 1), "|")
