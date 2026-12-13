@@ -147,8 +147,10 @@ using Tables
         @test isapprox(pt_space.p_value, 1.0 / (J + 1); atol = 1.0e-12)
 
         # In-time placebo test within pre-treatment window
+        # EcologicalCausalInference-001: single in-time placebo has no rank distribution => p_value is NaN
         pt_time = placebo_test(Y_panel, 1, pre; kind = :in_time, placebo_time = 6)
         @test pt_time.placebo_ratios[1] < pt_time.treated_ratio
+        @test isnan(pt_time.p_value)
     end
 
     @testset "Confounding Sensitivity: Rosenbaum Bounds, Cinelli-Hazlett OVB & E-Value" begin

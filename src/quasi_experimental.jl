@@ -1226,8 +1226,9 @@ function placebo_test(
     plac_res = fit_synthetic_control(
         sub_Y[:, treated_unit], sub_Y[:, donors_tr], local_pre; optimizer = optimizer
     )
-    pval = plac_res.rmspe_ratio >= tr_res.rmspe_ratio ? 1.0 :
-        min(plac_res.rmspe_ratio / max(tr_res.rmspe_ratio, 1.0e-12), 1.0)
+    # A single in-time placebo date has no permutation reference distribution, so a
+    # rank p-value is undefined (NaN); compare `treated_ratio` vs `placebo_ratios` directly.
+    pval = NaN
     return PlaceboTestResult(
         :in_time, tr_res.rmspe_ratio, Float64[plac_res.rmspe_ratio], pval,
         tr_res, reshape(plac_res.gaps, length(pre_sorted), 1)
