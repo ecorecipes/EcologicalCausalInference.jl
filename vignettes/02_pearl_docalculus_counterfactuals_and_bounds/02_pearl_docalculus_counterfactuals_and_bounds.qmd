@@ -172,7 +172,7 @@ md_table(
 ```
 
 Notice how in the PeptAid example, the sharp Balke–Pearl bounds $[-0.23, -0.15]$
-strictly tighten the natural bounds $[-0.99, 0.34]$ and prove that the population
+strictly tighten the natural bounds $[-0.54, 0.79]$ (`[-27/50, 79/100]`, matching `bp_pept.natural_lower` / `bp_pept.natural_upper`) and prove that the population
 average treatment effect is strictly negative despite positive raw correlation!
 
 ## 4. Counterfactuals, Probabilities of Causation (`PN`, `PS`, `PNS`), and Mediation
