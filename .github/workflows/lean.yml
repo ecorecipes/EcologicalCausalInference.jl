@@ -1,0 +1,15 @@
+name: Lean
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'proofs/**'
+  pull_request:
+    paths:
+      - 'proofs/**'
+  workflow_dispatch:
+
+jobs:
+  lean:
+    uses: ecorecipes/.github/.github/workflows/lean.yml@main
